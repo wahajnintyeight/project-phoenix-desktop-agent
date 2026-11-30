@@ -24,6 +24,8 @@ func (f fixtureDriver) run(_ context.Context, args []string) (Envelope, bool, er
 	_ = file.Close()
 	raw := `{"ok":true,"data":{}}`
 	switch args[0] {
+	case "list-apps":
+		raw = `{"ok":true,"data":[{"name":"Notepad","AppID":"Windows.Notepad"},{"name":"Calculator","AppID":"Windows.Calculator"}]}`
 	case "list-windows":
 		raw = `{"ok":true,"data":[{"app_name":"notepad.exe","title":"Untitled","id":"w-11","is_focused":true},{"app_name":"slack.exe","title":"General","id":"w-12","minimized":true}]}`
 	case "screenshot":
@@ -38,6 +40,64 @@ func (f fixtureDriver) run(_ context.Context, args []string) (Envelope, bool, er
 	var env Envelope
 	err = json.Unmarshal([]byte(raw), &env)
 	return env, true, err
+}
+
+func TestFindAndLaunchInstalledApp(t *testing.T) {
+	rec := &recorder{yes: true}
+	cs, log := session(t, rec)
+	result := call(t, cs, "desktop_apps", map[string]any{"query": "note"})
+	if result.IsError || !strings.Contains(firstText(result), `name="Notepad"`) || strings.Contains(firstText(result), "Calculator") {
+		t.Fatal(firstText(result))
+	}
+	id := strings.Fields(firstText(result))[0]
+	result = call(t, cs, "desktop_launch", map[string]any{"id": id})
+	if result.IsError || !strings.Contains(firstText(result), "accepted") {
+		t.Fatal(firstText(result))
+	}
+	result = call(t, cs, "desktop_launch", map[string]any{"id": "Windows.Calculator"})
+	if !result.IsError {
+		t.Fatal("a raw app ID must not be accepted")
+	}
+	b, _ := os.ReadFile(log)
+	if !strings.Contains(string(b), "launch-app Windows.Notepad") || strings.Contains(string(b), "launch-app Windows.Calculator") {
+		t.Fatalf("unexpected calls: %s", b)
+	}
+}
+
+func TestDeclinedAppLaunchNeverRuns(t *testing.T) {
+	rec := &recorder{yes: true}
+	cs, log := session(t, rec)
+	result := call(t, cs, "desktop_apps", map[string]any{"query": "Notepad"})
+	id := strings.Fields(firstText(result))[0]
+	rec.yes = false
+	result = call(t, cs, "desktop_launch", map[string]any{"id": id})
+	if !result.IsError {
+		t.Fatal("declined app launch succeeded")
+	}
+	b, _ := os.ReadFile(log)
+	if strings.Contains(string(b), "launch-app") {
+		t.Fatalf("declined launch reached the driver: %s", b)
+	}
+}
+
+func TestWindowTargetPassedToKeyboardTools(t *testing.T) {
+	cs, log := session(t, &recorder{yes: true})
+	for _, callInfo := range []struct {
+		tool string
+		args map[string]any
+	}{
+		{"desktop_press", map[string]any{"app": "notepad.exe", "window_id": "w-11", "keys": "enter"}},
+		{"desktop_copy", map[string]any{"app": "notepad.exe", "window_id": "w-11"}},
+		{"desktop_paste", map[string]any{"app": "notepad.exe", "window_id": "w-11"}},
+	} {
+		if result := call(t, cs, callInfo.tool, callInfo.args); result.IsError {
+			t.Fatalf("%s: %s", callInfo.tool, firstText(result))
+		}
+	}
+	b, _ := os.ReadFile(log)
+	if strings.Count(string(b), "press --app notepad.exe --window-id w-11 -- ") != 3 {
+		t.Fatalf("wrong targets: %s", b)
+	}
 }
 
 type recorder struct {

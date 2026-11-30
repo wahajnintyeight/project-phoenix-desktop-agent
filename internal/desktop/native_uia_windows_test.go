@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -136,6 +137,176 @@ func TestNativeAutomationSnapshotAndValue(t *testing.T) {
 	_, _, err = driver.run(ctx, []string{"set-value", "--", editRef, "stale"})
 	if err == nil || !strings.Contains(err.Error(), "STALE_REF") {
 		t.Fatalf("old ref err=%v", err)
+	}
+}
+
+func TestLiveNotepadEditAndSave(t *testing.T) {
+	if os.Getenv("PHOENIX_TEST_DESKTOP_EDIT") != "1" {
+		t.Skip("set PHOENIX_TEST_DESKTOP_EDIT=1 to edit a temporary file in Notepad")
+	}
+	dir := t.TempDir()
+	name := "phoenix-" + filepath.Base(filepath.Dir(dir)) + ".txt"
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, []byte("phoenix initial"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "notepad.exe"), path).Start(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	var window nativeWindow
+	for ctx.Err() == nil {
+		list, err := nativeWindows(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, candidate := range list {
+			if strings.EqualFold(candidate.App, "notepad.exe") && strings.Contains(strings.ToLower(candidate.Title), strings.ToLower(strings.TrimSuffix(name, ".txt"))) {
+				window = candidate
+				break
+			}
+		}
+		if window.ID != "" {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if window.ID == "" {
+		t.Fatal("temporary Notepad document did not open")
+	}
+	driver := newNativeDriver()
+	env, _, err := driver.run(ctx, []string{"snapshot", "--app", window.App, "--window-id", window.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result struct {
+		Tree node `json:"tree"`
+	}
+	if err := json.Unmarshal(env.Data, &result); err != nil {
+		t.Fatal(err)
+	}
+	var ref string
+	for _, item := range result.Tree.Children {
+		if strings.Contains(item.Value, "phoenix initial") {
+			ref = item.Ref
+			break
+		}
+	}
+	if ref == "" {
+		t.Fatal("could not find the temporary document's editable control")
+	}
+	if _, _, err := driver.run(ctx, []string{"set-value", "--", ref, "phoenix saved"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := driver.run(ctx, []string{"press", "--app", window.App, "--window-id", window.ID, "--", "ctrl+s"}); err != nil {
+		t.Fatal(err)
+	}
+	for ctx.Err() == nil {
+		data, err := os.ReadFile(path)
+		if err == nil && strings.Contains(string(data), "phoenix saved") {
+			return
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	t.Fatal("Notepad did not save the temporary document")
+}
+
+func TestLiveCalculator(t *testing.T) {
+	if os.Getenv("PHOENIX_TEST_DESKTOP_CALCULATOR") != "1" {
+		t.Skip("set PHOENIX_TEST_DESKTOP_CALCULATOR=1 to open Calculator")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	before, err := nativeWindows(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := make(map[string]bool, len(before))
+	for _, window := range before {
+		seen[window.ID] = true
+	}
+	apps, err := nativeApps(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	for _, app := range apps {
+		if strings.EqualFold(app.Name, "Calculator") {
+			id = app.AppID
+			break
+		}
+	}
+	if id == "" {
+		t.Fatal("Calculator is missing from the Windows app catalog")
+	}
+	if err := nativeLaunchApp(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	var window nativeWindow
+	for ctx.Err() == nil {
+		list, err := nativeWindows(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, candidate := range list {
+			if !seen[candidate.ID] && strings.Contains(strings.ToLower(candidate.Title), "calculator") {
+				window = candidate
+				break
+			}
+		}
+		if window.ID != "" {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if window.ID == "" {
+		t.Fatal("a new Calculator window did not appear")
+	}
+	driver := newNativeDriver()
+	var env Envelope
+	var ref string
+	for ctx.Err() == nil {
+		env, _, err = driver.run(ctx, []string{"snapshot", "--app", window.App, "--window-id", window.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var result struct {
+			Tree node `json:"tree"`
+		}
+		if err := json.Unmarshal(env.Data, &result); err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range result.Tree.Children {
+			if strings.EqualFold(item.Name, "One") {
+				ref = item.Ref
+				break
+			}
+		}
+		if ref != "" {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if ref == "" {
+		t.Fatalf("Calculator's One button was not accessible: %s", env.Data)
+	}
+	if _, _, err := driver.run(ctx, []string{"click", "--", ref}); err != nil {
+		t.Fatal(err)
+	}
+	hwnd, err := selectNativeWindow([]nativeWindow{window}, window.App, window.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := captureNativeWindow(ctx, hwnd); err != nil {
+		t.Fatalf("Calculator screenshot: %v", err)
+	}
+	env, _, err = driver.run(ctx, []string{"snapshot", "--app", window.App, "--window-id", window.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.ToLower(string(env.Data)), "display is 1") {
+		t.Fatalf("Calculator did not show 1 after clicking One: %s", env.Data)
 	}
 }
 func TestNativeShortcutValidation(t *testing.T) {

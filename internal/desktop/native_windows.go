@@ -24,6 +24,7 @@ var (
 	procIsIconic            = user32.NewProc("IsIconic")
 	procGetForegroundWindow = user32.NewProc("GetForegroundWindow")
 	procGetWindowText       = user32.NewProc("GetWindowTextW")
+	procShowWindow          = user32.NewProc("ShowWindow")
 )
 
 type nativeWindow struct {
@@ -39,58 +40,66 @@ type nativeWindow struct {
 	Height    int32  `json:"height"`
 }
 
-func nativeWindows(ctx context.Context) ([]nativeWindow, error) {
-	out := make([]nativeWindow, 0, 32)
-	visited := 0
-	foreground, _, _ := procGetForegroundWindow.Call()
-	cb := syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
-		visited++
-		if ctx.Err() != nil || len(out) >= 120 || visited > 500 {
-			return 0
-		}
-		visible, _, _ := procIsWindowVisible.Call(hwnd)
-		if visible == 0 {
-			return 1
-		}
-		var title [512]uint16
-		n, _, _ := procGetWindowText.Call(hwnd, uintptr(unsafe.Pointer(&title[0])), uintptr(len(title)))
-		if n == 0 {
-			return 1
-		}
-		var pid uint32
-		_, _ = windows.GetWindowThreadProcessId(windows.HWND(hwnd), &pid)
-		if pid == 0 {
-			return 1
-		}
-		process, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
-		if err != nil {
-			return 1
-		}
-		var exe [1024]uint16
-		size := uint32(len(exe))
-		err = windows.QueryFullProcessImageName(process, 0, &exe[0], &size)
-		_ = windows.CloseHandle(process)
-		if err != nil {
-			return 1
-		}
-		app := filepath.Base(windows.UTF16ToString(exe[:size]))
-		if checkApp(app) != nil {
-			return 1
-		}
-		minimized, _, _ := procIsIconic.Call(hwnd)
-		var bounds windowRect
-		procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&bounds)))
-		out = append(out, nativeWindow{App: app, Title: windows.UTF16ToString(title[:n]), ID: fmt.Sprintf("w-%d", hwnd), Focused: hwnd == foreground, Minimized: minimized != 0, Visible: true, X: bounds.Left, Y: bounds.Top, Width: bounds.Right - bounds.Left, Height: bounds.Bottom - bounds.Top})
+type windowEnumeration struct {
+	ctx        context.Context
+	out        []nativeWindow
+	visited    int
+	foreground uintptr
+}
+
+var enumWindowCallback = syscall.NewCallback(func(hwnd uintptr, param uintptr) uintptr {
+	e := (*windowEnumeration)(unsafe.Pointer(param))
+	e.visited++
+	if e.ctx.Err() != nil || len(e.out) >= 120 || e.visited > 500 {
+		return 0
+	}
+	visible, _, _ := procIsWindowVisible.Call(hwnd)
+	if visible == 0 {
 		return 1
-	})
-	result, _, callErr := procEnumWindows.Call(cb, 0)
+	}
+	var title [512]uint16
+	n, _, _ := procGetWindowText.Call(hwnd, uintptr(unsafe.Pointer(&title[0])), uintptr(len(title)))
+	if n == 0 {
+		return 1
+	}
+	var pid uint32
+	_, _ = windows.GetWindowThreadProcessId(windows.HWND(hwnd), &pid)
+	if pid == 0 {
+		return 1
+	}
+	process, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return 1
+	}
+	var exe [1024]uint16
+	size := uint32(len(exe))
+	err = windows.QueryFullProcessImageName(process, 0, &exe[0], &size)
+	_ = windows.CloseHandle(process)
+	if err != nil {
+		return 1
+	}
+	app := filepath.Base(windows.UTF16ToString(exe[:size]))
+	if checkApp(app) != nil {
+		return 1
+	}
+	minimized, _, _ := procIsIconic.Call(hwnd)
+	var bounds windowRect
+	procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&bounds)))
+	e.out = append(e.out, nativeWindow{App: app, Title: windows.UTF16ToString(title[:n]), ID: fmt.Sprintf("w-%d", hwnd), Focused: hwnd == e.foreground, Minimized: minimized != 0, Visible: true, X: bounds.Left, Y: bounds.Top, Width: bounds.Right - bounds.Left, Height: bounds.Bottom - bounds.Top})
+	return 1
+})
+
+func nativeWindows(ctx context.Context) ([]nativeWindow, error) {
+	foreground, _, _ := procGetForegroundWindow.Call()
+	e := &windowEnumeration{ctx: ctx, out: make([]nativeWindow, 0, 32), foreground: foreground}
+	result, _, callErr := procEnumWindows.Call(enumWindowCallback, uintptr(unsafe.Pointer(e)))
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	if result == 0 && len(out) < 120 && visited <= 500 {
+	if result == 0 && len(e.out) < 120 && e.visited <= 500 {
 		return nil, fmt.Errorf("enumerating windows failed: %w", callErr)
 	}
-	return out, nil
+	return e.out, nil
 }
 
 func selectNativeWindow(windowsList []nativeWindow, app, id string) (uintptr, error) {
@@ -131,6 +140,48 @@ func runNative(ctx context.Context, args []string) (Envelope, bool, error) {
 		return Envelope{}, false, nil
 	}
 	switch args[0] {
+	case "restore-window":
+		app, id := option(args, "--app"), option(args, "--window-id")
+		if err := (appArgs{App: app, WindowID: id}).check(); err != nil || id == "" {
+			return Envelope{}, true, errors.New("valid app and window_id are required")
+		}
+		list, err := nativeWindows(ctx)
+		if err != nil {
+			return Envelope{}, true, err
+		}
+		for i := range list {
+			list[i].Minimized = false
+		}
+		hwnd, err := selectNativeWindow(list, app, id)
+		if err != nil {
+			return Envelope{}, true, err
+		}
+		if err := ctx.Err(); err != nil {
+			return Envelope{}, true, err
+		}
+		procShowWindow.Call(hwnd, 9) // SW_RESTORE
+		minimized, _, _ := procIsIconic.Call(hwnd)
+		if minimized != 0 {
+			return Envelope{}, true, errors.New("Windows could not restore the selected window")
+		}
+		env, err := nativeEnvelope(args[0], map[string]any{})
+		return env, true, err
+	case "list-apps":
+		apps, err := nativeApps(ctx)
+		if err != nil {
+			return Envelope{}, true, err
+		}
+		env, err := nativeEnvelope(args[0], apps)
+		return env, true, err
+	case "launch-app":
+		if len(args) != 2 || args[1] == "" {
+			return Envelope{}, true, errors.New("application identity is missing")
+		}
+		if err := nativeLaunchApp(ctx, args[1]); err != nil {
+			return Envelope{}, true, err
+		}
+		env, err := nativeEnvelope(args[0], map[string]any{})
+		return env, true, err
 	case "list-windows":
 		ws, err := nativeWindows(ctx)
 		if err != nil {

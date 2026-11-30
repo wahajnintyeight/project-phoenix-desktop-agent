@@ -34,7 +34,7 @@ Phoenix is in early development. The browser, provider setup, and model chat are
 - Saved chats and an activity timeline survive restarts. Phoenix restores the latest chat on launch; older conversations are available from the Chats menu. Activity records contain only tool labels, permission decisions and run outcomes.
 - **Notifications:** review recent task outcomes, agent responses and approval requests in the Notifications panel. Choose which categories alert you; Windows notifications open the related task or chat when Phoenix is in the background. Notification text omits conversation and page content.
 - **Built-in browser tools:** Claude, Codex, and OpenAI-compatible API providers can list tabs, read a bounded accessibility snapshot, extract paged text and links from whole pages, capture a reduced-size screenshot, navigate, click a control by its visible label or snapshot reference, drag between elements, copy or paste, type into ordinary text fields, fill forms in batches, validate required fields, attach files from Phoenix's library, press supported keys, scroll, wait for page elements and use native select controls. Phoenix uses the same WebView2 profile as the visible browser, so user sign-ins carry over. Browser reads and actions run automatically when requested; no browser extension, external desktop agent, or remote-debugging port is required.
-- **Computer use** (enabled by default in new installations): native tools list and capture windows, discover controls, click, scroll, drag, type, copy, and paste. Supported providers can use them automatically while working on your request. Vision-capable models can also inspect screenshots. Actions are visible in Activity and can be stopped.
+- **Computer use** (enabled by default in new installations): Phoenix controls apps in your current Windows session. Native tools find and open apps registered with Windows, list and restore windows, and inspect accessible controls before clicking, scrolling, dragging, typing, copying, or pasting. Vision-capable models can inspect a window screenshot and click using window-relative coordinates when accessibility controls are missing. Supported providers can use these tools automatically while working on your request. Actions are visible in Activity and can be stopped; apps already opened remain open.
 - Replies are formatted: headings, lists, tables, code blocks with a Copy button.
 - **Spreadsheets:** the agent can read rows and hyperlink targets from XLSX workbooks saved in the Files library, with bounded results. Live Google Sheets require browser and desktop tools.
 - **Export files and folders:** in Files, select one or more items and choose **Export…** from the toolbar or right-click menu. A native picker starts at your Windows Desktop and lets you choose where to save. Folder exports include every subfolder and file. Folder and multiple-item exports use numbered copies for existing names; exporting a single file asks before replacing it. Exporting keeps the originals in Phoenix.
@@ -105,6 +105,42 @@ npx impeccable detect internal/ui/dist/index.html
 ```
 
 The last command checks the built page against Impeccable's design rules and should report no findings. The full build command also type-checks the UI before bundling it and compiling the Windows app.
+
+The desktop integration checks are optional because they open real Windows applications, can move focus, and some use a signed-in Codex account. They create a temporary Notepad file and leave opened applications available. Run each check separately so tests do not compete for focus:
+
+```powershell
+$env:PHOENIX_TEST_DESKTOP_APPS = '1'
+go test ./internal/desktop -run '^TestNativeInstalledApps$' -count=1
+Remove-Item Env:PHOENIX_TEST_DESKTOP_APPS
+
+$env:PHOENIX_TEST_DESKTOP_LAUNCH = '1'
+go test ./internal/desktop -run '^TestNativeLaunchNotepad$' -count=1
+Remove-Item Env:PHOENIX_TEST_DESKTOP_LAUNCH
+
+$env:PHOENIX_TEST_DESKTOP_EDIT = '1'
+go test ./internal/desktop -run '^TestLiveNotepadEditAndSave$' -count=1
+Remove-Item Env:PHOENIX_TEST_DESKTOP_EDIT
+
+$env:PHOENIX_TEST_DESKTOP_CALCULATOR = '1'
+go test ./internal/desktop -run '^TestLiveCalculator$' -count=1
+Remove-Item Env:PHOENIX_TEST_DESKTOP_CALCULATOR
+
+$env:PHOENIX_LIVE_DESKTOP_AGENT_TEST = '1'
+go test ./internal/providerhub -run '^TestLiveCodexLaunchesDesktopApp$' -count=1
+Remove-Item Env:PHOENIX_LIVE_DESKTOP_AGENT_TEST
+
+$env:PHOENIX_LIVE_DESKTOP_ACCESSIBILITY_TEST = '1'
+go test ./internal/providerhub -run '^TestLiveCodexAccessibilityControl$' -count=1
+Remove-Item Env:PHOENIX_LIVE_DESKTOP_ACCESSIBILITY_TEST
+
+$env:PHOENIX_LIVE_DESKTOP_VISION_TEST = '1'
+go test ./internal/providerhub -run '^TestLiveCodexScreenshotControl$' -count=1
+Remove-Item Env:PHOENIX_LIVE_DESKTOP_VISION_TEST
+
+$env:PHOENIX_LIVE_CHAT_DESKTOP_TEST = '1'
+go test ./cmd/phoenix -run '^TestLiveChatDesktopServer$' -count=1
+Remove-Item Env:PHOENIX_LIVE_CHAT_DESKTOP_TEST
+```
 
 ## Interface
 

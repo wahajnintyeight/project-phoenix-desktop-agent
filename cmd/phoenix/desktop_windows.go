@@ -11,10 +11,11 @@ import (
 	"phoenix/internal/mcp"
 )
 
-// Computer-use tools run in this program's authenticated per-turn MCP child.
+// Computer-use tools use an authenticated per-turn MCP server.
 
 const chatDesktop = " You can also see and operate the user's Windows desktop with the desktop_* tools: " +
-	"use desktop_windows to find an application and desktop_screenshot to see it. If desktop_snapshot is available, take a fresh snapshot before acting on a control, then look again to verify what changed. " +
+	"use desktop_apps to find an installed application and desktop_launch to open it when needed; a successful launch request is not proof that its window is ready. " +
+	"use desktop_windows to find an application and desktop_snapshot to inspect its controls first. Act on a fresh control ref and look again to verify what changed. Use desktop_screenshot and window-relative coordinates when accessible controls are missing or insufficient. " +
 	"A ref belongs only to the snapshot that returned it; after STALE_REF or AMBIGUOUS_TARGET, take a new snapshot and choose a fresh ref. " +
 	"If an action reports an error, inspect the current state before trying again; never blindly repeat a change. " +
 	"Screenshots are for seeing a window; there is no whole-screen capture. " +

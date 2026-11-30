@@ -233,7 +233,7 @@ func (s *automationState) drag(ctx context.Context, args []string) error {
 	}
 	return nil
 }
-func nativePress(ctx context.Context, app, chord string) error {
+func nativePress(ctx context.Context, app, id, chord string) error {
 	keys, err := parseKeys(chord)
 	if err != nil {
 		return err
@@ -243,16 +243,18 @@ func nativePress(ctx context.Context, app, chord string) error {
 		return err
 	}
 	var hwnd uintptr
-	for _, w := range list {
-		if strings.EqualFold(w.App, app) && w.Focused {
-			var value uint64
-			value, err = strconv.ParseUint(strings.TrimPrefix(w.ID, "w-"), 10, 64)
-			hwnd = uintptr(value)
-			break
+	if id == "" {
+		for _, w := range list {
+			if strings.EqualFold(w.App, app) && w.Focused {
+				var value uint64
+				value, err = strconv.ParseUint(strings.TrimPrefix(w.ID, "w-"), 10, 64)
+				hwnd = uintptr(value)
+				break
+			}
 		}
 	}
 	if hwnd == 0 {
-		hwnd, err = selectNativeWindow(list, app, "")
+		hwnd, err = selectNativeWindow(list, app, id)
 		if err != nil {
 			return err
 		}
@@ -261,6 +263,9 @@ func nativePress(ctx context.Context, app, chord string) error {
 		return err
 	}
 	if err = ctx.Err(); err != nil {
+		return err
+	}
+	if err = stillForeground(hwnd); err != nil {
 		return err
 	}
 	return sendVirtualKeys(keys)

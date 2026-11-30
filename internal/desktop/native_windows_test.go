@@ -5,6 +5,7 @@ package desktop
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image/png"
 	"os"
@@ -35,6 +36,102 @@ func TestNativeWindowSelection(t *testing.T) {
 	}
 }
 
+func TestNativeInstalledApps(t *testing.T) {
+	if os.Getenv("PHOENIX_TEST_DESKTOP_APPS") != "1" {
+		t.Skip("set PHOENIX_TEST_DESKTOP_APPS=1 to check the Windows app catalog")
+	}
+	apps, err := nativeApps(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, app := range apps {
+		if strings.EqualFold(app.Name, "Notepad") && app.AppID != "" {
+			return
+		}
+	}
+	t.Fatal("Notepad is missing from the Windows app catalog")
+}
+
+func TestCancelledAppLaunch(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := nativeLaunchApp(ctx, "unused"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled launch: %v", err)
+	}
+}
+
+func TestNativeLaunchNotepad(t *testing.T) {
+	if os.Getenv("PHOENIX_TEST_DESKTOP_LAUNCH") != "1" {
+		t.Skip("set PHOENIX_TEST_DESKTOP_LAUNCH=1 to open Notepad")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	apps, err := nativeApps(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	for _, app := range apps {
+		if strings.EqualFold(app.Name, "Notepad") {
+			id = app.AppID
+			break
+		}
+	}
+	if id == "" {
+		t.Fatal("Notepad is missing from the Windows app catalog")
+	}
+	if err := nativeLaunchApp(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	for ctx.Err() == nil {
+		list, err := nativeWindows(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, window := range list {
+			if strings.EqualFold(window.App, "notepad.exe") {
+				return
+			}
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	t.Fatal("Windows accepted launch, but no Notepad window appeared")
+}
+
+func TestLiveAppTools(t *testing.T) {
+	if os.Getenv("PHOENIX_TEST_DESKTOP_LAUNCH") != "1" {
+		t.Skip("set PHOENIX_TEST_DESKTOP_LAUNCH=1 to open Notepad")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	server, client := sdk.NewInMemoryTransports()
+	ss, err := NewServer(NativeCLI(), &recorder{yes: true}).Connect(ctx, server, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ss.Close()
+	cs, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, client, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+	result := call(t, cs, "desktop_apps", map[string]any{"query": "Notepad"})
+	if result.IsError || !strings.Contains(firstText(result), `name="Notepad"`) {
+		t.Fatalf("app discovery: %s", firstText(result))
+	}
+	var id string
+	for _, line := range strings.Split(firstText(result), "\n") {
+		if strings.Contains(line, `name="Notepad"`) {
+			id = strings.Fields(line)[0]
+			break
+		}
+	}
+	result = call(t, cs, "desktop_launch", map[string]any{"id": id})
+	if result.IsError || !strings.Contains(firstText(result), "accepted") {
+		t.Fatalf("launch: %s", firstText(result))
+	}
+}
+
 func TestNativeServerAdvertisesToolsAndSupportsDenial(t *testing.T) {
 	server, client := sdk.NewInMemoryTransports()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -57,7 +154,7 @@ func TestNativeServerAdvertisesToolsAndSupportsDenial(t *testing.T) {
 	for _, tool := range listed.Tools {
 		got[tool.Name] = true
 	}
-	for _, name := range []string{"desktop_windows", "desktop_screenshot", "desktop_snapshot", "desktop_click", "desktop_scroll", "desktop_drag", "desktop_type", "desktop_set_value", "desktop_press", "desktop_copy", "desktop_paste", "desktop_clipboard_read", "desktop_clipboard_write"} {
+	for _, name := range []string{"desktop_apps", "desktop_launch", "desktop_windows", "desktop_restore", "desktop_screenshot", "desktop_snapshot", "desktop_click", "desktop_scroll", "desktop_drag", "desktop_type", "desktop_set_value", "desktop_press", "desktop_copy", "desktop_paste", "desktop_clipboard_read", "desktop_clipboard_write"} {
 		if !got[name] {
 			t.Errorf("missing %s", name)
 		}

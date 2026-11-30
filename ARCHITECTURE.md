@@ -152,7 +152,7 @@ Environment variables and HTTP headers can refer to values in the DPAPI-backed v
 
 **Application initializer.** `cmd/phoenix/init_windows.go` runs once from `uiReady`, after the providers exist, and does in parallel everything a first message would otherwise wait for: open the file library, create the approval service, connect every saved MCP server (`WarmMCPAndWait`), read the Codex CLI's tool list, start the desktop-automation thread. Each step logs its duration (`init: mcp servers 840ms (3 of 3 connected)`). A message waits only for the library and approvals (milliseconds, at most 10 s) and never for MCP servers: one still starting is skipped for that message and noted to the model, then used from the next.
 
-Phoenix's own tools are different: they depend on one run's approvals and cancellation, so they are created per run, but in-process (`Resolved.InProcess`, connected over an in-memory pipe) rather than as child processes. Browser and file tools no longer spawn `phoenix.exe` per message; only the desktop tools still do, and only when computer use is on. The model sees tools named for what they do (`browser_click`, `files_list`; a user server's tools as `<server>_<tool>`, within the 64-character limit), not opaque numbered aliases. Codex's own built-in tools (shell, browser, computer use, image generation, plugins) are switched off with `--disable`, checked against `codex features list` so an unknown name cannot stop a run: Phoenix's agent has only the tools Phoenix gives it, and each built-in tool costs prompt tokens on every message.
+Phoenix's own tools are different: they depend on one run's approvals and cancellation, so they are created per run, but in-process (`Resolved.InProcess`, connected over an in-memory pipe) rather than as child processes. The model sees tools named for what they do (`browser_click`, `files_list`; a user server's tools as `<server>_<tool>`, within the 64-character limit), not opaque numbered aliases. Codex's own built-in tools (shell, browser, computer use, image generation, plugins) are switched off with `--disable`, checked against `codex features list` so an unknown name cannot stop a run: Phoenix's agent has only the tools Phoenix gives it, and each built-in tool costs prompt tokens on every message.
 
 At run time, Phoenix lists server tools, converts schemas to provider-compatible functions where needed, calls the selected server, bounds returned text/images and scrubs configured secrets from results. MCP output is untrusted. Server processes are launched without a shell, but a configured executable still runs as the current Windows user.
 
@@ -160,12 +160,13 @@ At run time, Phoenix lists server tools, converts schemas to provider-compatible
 
 Phoenix's `phoenix-desktop` MCP server is implemented in Go and Windows APIs; it does not invoke or require `agent-desktop`. It exposes:
 
-- Find open windows and capture a named application window.
+- Search applications registered with Windows, open a returned app, and find and restore open windows.
+- Capture a named application window.
 - Read an application's UI Automation controls and act on snapshot refs.
 - Click, scroll, drag, type, set a control value, and press supported keys.
 - Copy/paste in an application and read/write the system clipboard.
 
-The server is another mode of `phoenix.exe` (`mcp-desktop`). It uses Windows UI Automation, window capture, native input and clipboard APIs. There is no shell tool and no whole-screen capture tool. Inputs, refs, keys, app names and coordinates are validated in Go. Desktop tools are enabled by default in a new configuration and can be disabled in Settings. When enabled, calls run automatically within the authenticated chat turn and under the current Windows user's permissions.
+Chat runs the server in process; `phoenix.exe mcp-desktop` is also available as an authenticated standalone mode. It uses Windows UI Automation, window capture, native input and clipboard APIs. App discovery reads the Windows AppsFolder catalog on demand, and launch accepts only an ID returned by discovery during the current run. Windows accepting a launch does not guarantee a window is ready; the agent lists windows and verifies it. Stopping the run does not close apps already opened. There is no shell tool and no whole-screen capture tool. Inputs, refs, keys, app names and coordinates are validated in Go. Desktop tools are enabled by default in a new configuration and can be disabled in Settings. When enabled, calls run automatically within the authenticated chat turn and under the current Windows user's permissions.
 
 ## 8. Quick actions and interaction visibility
 

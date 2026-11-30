@@ -306,7 +306,7 @@ func (s *automationState) execute(ctx context.Context, args []string) (any, erro
 		if len(tail) != 1 {
 			return nil, errors.New("missing key combination")
 		}
-		return nil, nativePress(ctx, option(args, "--app"), tail[0])
+		return nil, nativePress(ctx, option(args, "--app"), option(args, "--window-id"), tail[0])
 	}
 	return nil, errors.New("unsupported desktop action: " + strings.TrimSpace(args[0]))
 }
