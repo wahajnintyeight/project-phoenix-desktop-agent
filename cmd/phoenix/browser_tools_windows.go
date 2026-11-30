@@ -221,6 +221,13 @@ func browserCallMeta(ctx context.Context, call browser.Call) (browserPermission,
 	case browser.RefArgs:
 		tabID = a.TabID
 		meta.Summary = "Click"
+	case browser.ClickTextArgs:
+		tabID = a.TabID
+		meta.Summary = "Click '" + approvalBrowserText(a.Text, 80) + "'"
+	case browser.ExtractArgs:
+		tabID = a.TabID
+		meta.Class = desktop.Look
+		meta.Summary = "Read the page's content"
 	case browser.TextArgs:
 		tabID = a.TabID
 		meta.Summary = fmt.Sprintf("Enter %d characters into", len([]rune(a.Text)))
