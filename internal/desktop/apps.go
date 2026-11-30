@@ -84,6 +84,9 @@ func (d *Server) launchApp(ctx context.Context, _ *sdk.CallToolRequest, in launc
 	if !ok {
 		return fail(errors.New("unknown app ID; search again with desktop_apps")), nil, nil
 	}
+	if BlockedWindow(app.Name, app.Name) {
+		return fail(ErrNeverTouch), nil, nil
+	}
 	if r := d.ask(ctx, Act, "desktop_launch", app.Name, "Open "+quote(app.Name)); r != nil {
 		return r, nil, nil
 	}

@@ -25,6 +25,7 @@ type Application struct {
 	Status  string `json:"status"`
 	Note    string `json:"note,omitempty"`
 	At      int64  `json:"at"`
+	Proof   string `json:"proof,omitempty"` // library path of the confirmation Phoenix captured
 }
 
 var appsMu sync.Mutex
@@ -51,14 +52,31 @@ func registerApplicationTools(srv *sdk.Server, s *Store) {
 		if strings.TrimSpace(a.Company+a.Role+a.URL) == "" {
 			return "", fmt.Errorf("give at least a company, role or address")
 		}
+		// "applied" is the model's claim until Phoenix has seen the confirmation itself.
+		proof, why := "", ""
+		if a.Status == "applied" && !s.alreadyProven(a.URL) {
+			if s.Evidence == nil {
+				why = "Phoenix cannot check this"
+			} else if p, err := s.Evidence(strings.TrimSpace(a.Company + " " + a.Role)); err != nil {
+				why = err.Error()
+			} else {
+				proof = p
+			}
+			if proof == "" {
+				a.Status = "unverified"
+			}
+		}
 		appsMu.Lock()
 		defer appsMu.Unlock()
 		list := loadApplications(s)
 		entry := Application{Company: clipRunes(strings.TrimSpace(a.Company), 120), Role: clipRunes(strings.TrimSpace(a.Role), 160),
-			URL: clipRunes(strings.TrimSpace(a.URL), 500), Status: a.Status, Note: clipRunes(strings.TrimSpace(a.Note), 300), At: time.Now().Unix()}
+			URL: clipRunes(strings.TrimSpace(a.URL), 500), Proof: proof, Status: a.Status, Note: clipRunes(strings.TrimSpace(a.Note), 300), At: time.Now().Unix()}
 		replaced := false
 		for i := range list {
 			if entry.URL != "" && list[i].URL == entry.URL {
+				if entry.Status == "applied" && proof == "" {
+					entry.Proof = list[i].Proof
+				}
 				list[i], replaced = entry, true
 				break
 			}
@@ -72,6 +90,9 @@ func registerApplicationTools(srv *sdk.Server, s *Store) {
 		b, _ := json.Marshal(list)
 		if err := s.SetSetting(applicationsKey, string(b)); err != nil {
 			return "", err
+		}
+		if why != "" {
+			return "Recorded as UNVERIFIED, not applied: " + why + ". Tell the user it is unverified. It may or may not have been sent, so check the site before any new attempt.\n" + describeApplication(entry), nil
 		}
 		return "Recorded: " + describeApplication(entry), nil
 	})
@@ -98,6 +119,22 @@ func registerApplicationTools(srv *sdk.Server, s *Store) {
 	registerMemoryTools(srv, s)
 }
 
+// alreadyProven reports whether this address already has a captured confirmation.
+func (s *Store) alreadyProven(url string) bool {
+	url = strings.TrimSpace(url)
+	if url == "" {
+		return false
+	}
+	appsMu.Lock()
+	defer appsMu.Unlock()
+	for _, e := range loadApplications(s) {
+		if e.URL == url && e.Status == "applied" && e.Proof != "" {
+			return true
+		}
+	}
+	return false
+}
+
 func loadApplications(s *Store) []Application {
 	var list []Application
 	_ = json.Unmarshal([]byte(s.Setting(applicationsKey)), &list)
@@ -114,6 +151,9 @@ func describeApplication(e Application) string {
 	}
 	if e.Note != "" {
 		d += " - " + e.Note
+	}
+	if e.Proof != "" {
+		d += " (proof: " + e.Proof + ")"
 	}
 	return d + " [" + time.Unix(e.At, 0).Format("2006-01-02") + "]"
 }

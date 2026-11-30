@@ -58,6 +58,7 @@ func filesServer(chatID string) (mcp.Resolved, error) {
 	if err != nil {
 		return mcp.Resolved{}, err
 	}
+	lib.Evidence = func(label string) (string, error) { return captureApplicationProof(lib, label) }
 	return mcp.Resolved{
 		Server:    mcp.Server{Name: library.ServerName, Transport: mcp.Stdio, Enabled: true},
 		InProcess: func() *sdk.Server { return library.NewServerForSession(lib, "agent", chatID) },

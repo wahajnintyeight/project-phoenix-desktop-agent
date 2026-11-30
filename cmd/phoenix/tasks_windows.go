@@ -233,7 +233,9 @@ func beginTask(t library.Task, display, text string) {
 
 var choicesFence = regexp.MustCompile("(?s)```(?:choices|actions|suggestions).*?```")
 
-// taskOutcome reads the agent's closing line: its status and the report.
+// taskOutcome reads the agent's closing line: its status and the report. Only an explicit
+// DONE: line with something after it counts as done. Anything else is "unverified", so a run
+// that gave up in its own words is never recorded as a success.
 func taskOutcome(answer string) (status, report string) {
 	answer = strings.TrimSpace(choicesFence.ReplaceAllString(answer, ""))
 	lines := strings.Split(answer, "\n")
@@ -243,14 +245,16 @@ func taskOutcome(answer string) (status, report string) {
 		switch {
 		case strings.HasPrefix(up, "BLOCKED"):
 			return "blocked", strings.TrimSpace(strings.TrimLeft(l[len("BLOCKED"):], ": -*_"))
-		case strings.HasPrefix(up, "DONE"):
-			return "ok", strings.TrimSpace(strings.TrimLeft(l[len("DONE"):], ": -*_"))
+		case strings.HasPrefix(up, "DONE:"), strings.HasPrefix(up, "DONE**:"):
+			if r := strings.TrimSpace(strings.TrimLeft(l[len("DONE"):], ": -*_")); r != "" {
+				return "ok", r
+			}
 		}
 	}
 	if answer == "" {
-		return "ok", "Finished with no report."
+		return "unverified", "Finished with no report."
 	}
-	return "ok", clippedText(strings.Join(strings.Fields(answer), " "), 300)
+	return "unverified", clippedText(strings.Join(strings.Fields(answer), " "), 300)
 }
 
 func goalOutcome(answer string) (status, report string, complete bool) {
@@ -292,6 +296,8 @@ func finishTask(status, report string, ms int64) {
 		title = "Task failed"
 	} else if status == "blocked" {
 		title = "Task needs attention"
+	} else if status == "unverified" {
+		title = "Check task result"
 	} else if status == "stopped" {
 		return
 	}

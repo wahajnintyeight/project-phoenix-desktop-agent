@@ -168,6 +168,9 @@ initTheme();
 const displayScale = document.querySelector<HTMLInputElement>("#display-scale");
 const displayScaleValue = document.querySelector<HTMLOutputElement>("#display-scale-value");
 const compactSpacing = document.querySelector<HTMLInputElement>("#compact-spacing");
+document.querySelector<HTMLInputElement>("#submit-check")?.addEventListener("change", (event) => {
+  send("v", "submitcheck", (event.currentTarget as HTMLInputElement).checked ? "1" : "0");
+});
 document.querySelector<HTMLInputElement>("#gpu-acceleration")?.addEventListener("change", (event) => {
   send("v", "gpu", (event.currentTarget as HTMLInputElement).checked ? "1" : "0");
 });

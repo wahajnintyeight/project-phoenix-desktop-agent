@@ -36,7 +36,7 @@ export interface ChatEvent {
   out?: number;
   cost?: number;
   id?: string;
-  cls?: "look" | "act" | "connected";
+  cls?: "look" | "act" | "connected" | "submit";
   decision?: "allow" | "all" | "always" | "deny";
   toolId?: string;
   server?: string;
@@ -608,7 +608,8 @@ export class PhChat extends HTMLElement {
     card.setAttribute("role", "group");
     card.setAttribute("aria-label", "The agent is asking for permission");
     const act = ev.cls === "act" || ev.cls === "connected";
-    card.append(el("p", "chat-approval-label", act ? "Needs your OK" : "Wants to look"), el("p", "chat-approval-what", ev.text ?? ""));
+    const submit = ev.cls === "submit";
+    card.append(el("p", "chat-approval-label", submit ? "Check before it happens" : act ? "Needs your OK" : "Wants to look"), el("p", "chat-approval-what", ev.text ?? ""));
     const actions = el("div", "chat-approval-actions");
     const button = (label: string, decision: string, cls: string): HTMLButtonElement => {
       const b = el("button", cls, label);
@@ -619,10 +620,10 @@ export class PhChat extends HTMLElement {
       }, { passive: true });
       return b;
     };
-    actions.append(button("Allow", "allow", "btn btn-primary btn-sm"));
+    actions.append(button(submit ? "Approve" : "Allow", "allow", "btn btn-primary btn-sm"));
     if (act) actions.append(button("Allow this tool for this message", "all", "btn btn-sm"));
     if (ev.cls === "connected") actions.append(button("Always allow this tool", "always", "btn btn-sm"));
-    actions.append(button("Decline", "deny", "btn btn-quiet btn-sm"));
+    actions.append(button(submit ? "Skip" : "Decline", "deny", "btn btn-quiet btn-sm"));
     card.append(actions);
     this.#log.append(card);
     // The question is the most important thing on screen: bring it into view and to the

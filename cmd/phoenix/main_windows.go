@@ -258,6 +258,8 @@ func onMessage(message string) {
 	case "v": // provider management
 		if len(f) > 1 && f[1] == "gpu" {
 			setGPUPreference(f)
+		} else if len(f) > 1 && f[1] == "submitcheck" {
+			setSubmitCheckpoint(f)
 		} else {
 			handleProviderOp(f)
 		}
@@ -317,6 +319,7 @@ func uiReady() {
 		initProviders()
 		startDevScript()
 		startTaskScheduler()
+			startStopKey()
 		startAppInit() // library, approvals, saved MCP servers, desktop thread: all in the background
 	}
 	ready = true

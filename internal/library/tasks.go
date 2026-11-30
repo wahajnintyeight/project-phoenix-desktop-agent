@@ -55,7 +55,7 @@ type Task struct {
 	Created int64    `json:"created"`          // when the task or its schedule was set
 
 	LastRun    int64     `json:"lastRun,omitempty"`
-	LastStatus string    `json:"lastStatus,omitempty"` // ok | blocked | failed | stopped
+	LastStatus string    `json:"lastStatus,omitempty"` // ok | unverified | blocked | failed | stopped
 	LastResult string    `json:"lastResult,omitempty"` // the agent's one-line report
 	LastMs     int64     `json:"lastMs,omitempty"`
 	Runs       int       `json:"runs,omitempty"`

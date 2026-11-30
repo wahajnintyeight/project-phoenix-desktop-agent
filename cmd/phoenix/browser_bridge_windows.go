@@ -25,6 +25,7 @@ type browserRun struct {
 	token    string
 	ctx      context.Context
 	approval *desktop.Run
+	confirm  *desktop.Run // asks the user before submit, send, pay and delete
 }
 
 type browserBridge struct {
@@ -124,6 +125,9 @@ func runBrowserCall(ctx context.Context, run *browserRun, call browser.Call) (br
 	if err != nil {
 		return browser.Output{}, http.StatusBadRequest, err
 	}
+	if neverTouchCall(ctx, call) {
+		return browser.Output{Text: desktop.ErrNeverTouch.Error(), IsError: true}, 0, nil
+	}
 	if run.approval == nil {
 		return browser.Output{}, http.StatusServiceUnavailable, errors.New("Phoenix could not start its approval service")
 	}
@@ -133,6 +137,9 @@ func runBrowserCall(ctx context.Context, run *browserRun, call browser.Call) (br
 	})
 	if err != nil || !allowed {
 		return browser.Output{Text: "The user did not allow this. Do not try it again; tell them what you wanted to do.", IsError: true}, 0, nil
+	}
+	if !passCheckpoint(ctx, run, call) {
+		return browser.Output{Text: "STOPPED AT THE CHECKPOINT: the user did not approve this step, so it was NOT done. Do not retry it or reach it another way. Report it as blocked, saying what is ready and waiting.", IsError: true}, 0, nil
 	}
 	if ctx.Err() != nil {
 		return browser.Output{}, http.StatusRequestTimeout, errors.New("browser operation was canceled")
@@ -182,8 +189,8 @@ func knownBrowserTool(name string) bool {
 
 // browserServer is this run's browser tools, served inside Phoenix (see browserInvoker). The
 // stdio child (`phoenix.exe mcp-browser`) and its HTTP bridge remain for external use.
-func browserServer(ctx context.Context, approval *desktop.Run) (mcp.Resolved, error) {
-	run := &browserRun{ctx: ctx, approval: approval}
+func browserServer(ctx context.Context, approval, confirm *desktop.Run) (mcp.Resolved, error) {
+	run := &browserRun{ctx: ctx, approval: approval, confirm: confirm}
 	return mcp.Resolved{
 		Server:    mcp.Server{Name: browser.ServerName, Transport: mcp.Stdio, Enabled: true},
 		InProcess: func() *sdk.Server { return browser.NewMCPServer(browserInvoker{run: run}) },

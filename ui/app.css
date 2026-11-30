@@ -411,7 +411,7 @@
   /* The agent asks before it looks or acts: a card in the chat, with the answer on it. */
   .chat-approval { @apply flex flex-col gap-2.5 rounded-xl border p-3.5; background: var(--card); border-color: var(--color-mauve-shadow-600); }
   .chat-approval[data-answered] { background: var(--card-soft); border-color: var(--card-edge); }
-  .chat-approval-what { @apply text-base; overflow-wrap: anywhere; }
+  .chat-approval-what { @apply text-base; overflow-wrap: anywhere; white-space: pre-line; }
   .chat-approval-label { @apply inline-flex h-5 items-center self-start rounded-full border px-2 text-xs font-semibold text-accent; border-color: var(--color-mauve-shadow-600); }
   .chat-approval[data-answered] .chat-approval-label { @apply text-fg-subtle; }
   .chat-approval .btn-quiet { @apply border-line-strong; }

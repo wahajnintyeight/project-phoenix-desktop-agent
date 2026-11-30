@@ -305,6 +305,16 @@
               </section>
 
               <section class="flex flex-col gap-3">
+                <div><h3>Checkpoint</h3><p class="text-fg-muted">Stops the agent before an irreversible step in the browser.</p></div>
+                <label class="display-density">
+                  <input id="submit-check" type="checkbox" disabled>
+                  <span class="flex flex-col"><span class="font-medium">Ask before submit, send, pay or delete</span><span class="text-xs text-fg-muted">It can miss unusual controls and does not cover desktop apps.</span></span>
+                </label>
+                <p class="text-sm text-fg-muted">The agent never touches password managers or banking sites it recognises.</p>
+                <p id="stop-key" class="text-sm text-fg-muted" role="status"></p>
+              </section>
+
+              <section class="flex flex-col gap-3">
                 <div><h3>Performance</h3><p class="text-fg-muted">Choose how Phoenix renders its interface and web pages.</p></div>
                 <label class="display-density">
                   <input id="gpu-acceleration" type="checkbox" disabled>

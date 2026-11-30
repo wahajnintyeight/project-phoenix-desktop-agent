@@ -260,7 +260,26 @@ func (s *automationState) get(ref string) (*uia.IUIAutomationElement, error) {
 	}
 	return el, nil
 }
+
+// focusedPassword reports whether keyboard input would land in a password box. If the focus
+// cannot be read, it says yes.
+func (s *automationState) focusedPassword() bool {
+	el, err := s.automation.GetFocusedElement()
+	if err != nil || el == nil {
+		return true
+	}
+	defer releaseCOM(unsafe.Pointer(el))
+	return el.Get_CurrentIsPassword() != 0
+}
+
 func (s *automationState) execute(ctx context.Context, args []string) (any, error) {
+	switch args[0] {
+	case "click", "scroll", "drag", "type", "set-value":
+		// These act on refs from an earlier snapshot.
+		if s.hwnd != 0 && blockedHandle(ctx, s.hwnd) {
+			return nil, ErrNeverTouch
+		}
+	}
 	switch args[0] {
 	case "snapshot":
 		return s.snapshot(ctx, option(args, "--app"), option(args, "--window-id"))
@@ -285,6 +304,9 @@ func (s *automationState) execute(ctx context.Context, args []string) (any, erro
 		if err != nil {
 			return nil, err
 		}
+		if el.Get_CurrentIsPassword() != 0 {
+			return nil, errPasswordField
+		}
 		if args[0] == "type" {
 			return nil, s.typeText(ctx, el, tail[1])
 		}
@@ -306,7 +328,17 @@ func (s *automationState) execute(ctx context.Context, args []string) (any, erro
 		if len(tail) != 1 {
 			return nil, errors.New("missing key combination")
 		}
-		return nil, nativePress(ctx, option(args, "--app"), option(args, "--window-id"), tail[0])
+		var guard func() error
+		if typesText(tail[0]) {
+			// Checked after the target window is in front, so the focus read is the real one.
+			guard = func() error {
+				if s.focusedPassword() {
+					return errPasswordField
+				}
+				return nil
+			}
+		}
+		return nil, nativePress(ctx, option(args, "--app"), option(args, "--window-id"), tail[0], guard)
 	}
 	return nil, errors.New("unsupported desktop action: " + strings.TrimSpace(args[0]))
 }

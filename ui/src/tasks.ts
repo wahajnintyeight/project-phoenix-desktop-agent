@@ -6,7 +6,7 @@ import { icon, isIcon, type IconName } from "./icons";
 import { send } from "./protocol";
 
 type Kind = "manual" | "interval" | "daily" | "weekdays";
-type Status = "ok" | "blocked" | "failed" | "stopped";
+type Status = "ok" | "unverified" | "blocked" | "failed" | "stopped";
 
 interface Run {
   at: number;
@@ -95,7 +95,7 @@ function glyph(name: string | undefined, size = 16): SVGSVGElement {
   return icon(isIcon(name) ? name : "bolt", size);
 }
 
-const STATUS_TEXT: Record<string, string> = { ok: "Done", blocked: "Blocked", failed: "Failed", stopped: "Stopped" };
+const STATUS_TEXT: Record<string, string> = { ok: "Reported done", unverified: "Unverified", blocked: "Blocked", failed: "Failed", stopped: "Stopped" };
 
 export function ago(unix: number, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - unix * 1000) / 1000));
@@ -633,7 +633,7 @@ class PhTasks extends HTMLElement {
       switch (this.#filter) {
         case "scheduled": return t.kind !== "manual";
         case "manual": return t.kind === "manual";
-        case "attention": return !!t.interruptedChat || t.lastStatus === "blocked" || t.lastStatus === "failed";
+        case "attention": return !!t.interruptedChat || t.lastStatus === "blocked" || t.lastStatus === "failed" || t.lastStatus === "unverified";
         default: return true;
       }
     });

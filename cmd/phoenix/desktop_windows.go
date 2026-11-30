@@ -63,6 +63,9 @@ func onApprovalRequest(p desktop.Pending) {
 	if p.Request.Persistent {
 		cls = "connected"
 	}
+	if p.Request.Checkpoint {
+		cls = "submit"
+	}
 	postChat(chatEvent{K: "approve", ID: p.ID, Cls: cls, Text: p.Request.Summary})
 	notifyUser("approval", "Agent needs your approval", chat.currentID, true)
 }

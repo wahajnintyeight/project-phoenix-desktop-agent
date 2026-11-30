@@ -233,7 +233,7 @@ func (s *automationState) drag(ctx context.Context, args []string) error {
 	}
 	return nil
 }
-func nativePress(ctx context.Context, app, id, chord string) error {
+func nativePress(ctx context.Context, app, id, chord string, guard func() error) error {
 	keys, err := parseKeys(chord)
 	if err != nil {
 		return err
@@ -267,6 +267,11 @@ func nativePress(ctx context.Context, app, id, chord string) error {
 	}
 	if err = stillForeground(hwnd); err != nil {
 		return err
+	}
+	if guard != nil {
+		if err = guard(); err != nil {
+			return err
+		}
 	}
 	return sendVirtualKeys(keys)
 }

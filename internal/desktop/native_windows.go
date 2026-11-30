@@ -79,7 +79,7 @@ var enumWindowCallback = syscall.NewCallback(func(hwnd uintptr, param uintptr) u
 		return 1
 	}
 	app := filepath.Base(windows.UTF16ToString(exe[:size]))
-	if checkApp(app) != nil {
+	if checkApp(app) != nil || BlockedWindow(app, windows.UTF16ToString(title[:n])) {
 		return 1
 	}
 	minimized, _, _ := procIsIconic.Call(hwnd)
@@ -125,6 +125,20 @@ func selectNativeWindow(windowsList []nativeWindow, app, id string) (uintptr, er
 		return 0, errors.New("invalid window id")
 	}
 	return uintptr(n), nil
+}
+
+// blockedHandle re-reads a window that was chosen earlier: its title may have changed since.
+func blockedHandle(ctx context.Context, hwnd uintptr) bool {
+	list, err := nativeWindows(ctx)
+	if err != nil {
+		return true
+	}
+	for _, w := range list {
+		if w.ID == fmt.Sprintf("w-%d", hwnd) {
+			return false
+		}
+	}
+	return true
 }
 
 func nativeEnvelope(command string, v any) (Envelope, error) {

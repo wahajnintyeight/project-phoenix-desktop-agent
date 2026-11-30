@@ -46,6 +46,8 @@ const (
 type Store struct {
 	db  *sql.DB
 	dsn string
+	// Evidence, when set, proves a submission and returns where the capture was saved.
+	Evidence func(label string) (string, error)
 }
 
 // Node is a file or folder.

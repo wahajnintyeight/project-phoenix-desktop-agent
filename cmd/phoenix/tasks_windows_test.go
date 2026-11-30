@@ -15,8 +15,10 @@ func TestTaskOutcome(t *testing.T) {
 		{"DONE: all clear\n```choices\nNext?\n- Again\n```", "ok", "all clear"},
 		{"DONE: all clear\n```actions\nNext?\n- Explore Acme\n```", "ok", "all clear"},
 		{"DONE: all clear\n```suggestions\nSuggested next steps\n- Again\n```", "ok", "all clear"},
-		{"", "ok", "Finished with no report."},
-		{"No marker here", "ok", "No marker here"},
+		{"", "unverified", "Finished with no report."},
+		{"No marker here", "unverified", "No marker here"},
+		{"Done, but I could not submit it.", "unverified", "Done, but I could not submit it."},
+		{"DONE:", "unverified", "DONE:"},
 	} {
 		s, r := taskOutcome(c.in)
 		if s != c.status || r != c.report {

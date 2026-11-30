@@ -35,6 +35,7 @@ type Request struct {
 	App        string `json:"app,omitempty"`
 	Summary    string `json:"summary"` // plain words for the user, built by Phoenix, never by the model
 	Persistent bool   `json:"persistent,omitempty"`
+	Checkpoint bool   `json:"checkpoint,omitempty"` // a one-time stop before an irreversible step
 }
 
 // Decision is the user's answer.
@@ -209,7 +210,7 @@ func (b *Broker) serve(rw http.ResponseWriter, r *http.Request) {
 		http.Error(rw, "bad request", http.StatusBadRequest)
 		return
 	}
-	req.Summary = clipText(req.Summary, 300)
+	req.Summary = clipText(req.Summary, 1000)
 	req.App, req.Tool = clipText(req.App, 100), clipText(req.Tool, 60)
 
 	d := b.decide(r.Context(), run, req)
