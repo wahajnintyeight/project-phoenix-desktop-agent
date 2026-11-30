@@ -10,11 +10,23 @@
 
 **A Windows desktop workspace for browsing and getting help from AI models, with an agent designed to work alongside you.**
 
-Phoenix brings a multi-tab browser and AI provider controls into one native desktop app. It is being built around a simple idea: keep the person in control, make the agent's work visible, and make actions visible while the agent works.
+Phoenix brings a multi-tab browser and AI provider controls into one native desktop app. The agent does the work in front of you, and Phoenix stops it before browser steps that look like they would submit, send, pay or delete.
 
-> **Latest release:** [Phoenix v0.2.6](https://github.com/wahajnintyeight/project-phoenix-desktop-agent/releases/latest) for Windows. See the [changelog](CHANGELOG.md) for this release's changes.
+> **Latest release:** [Phoenix v0.2.7](https://github.com/wahajnintyeight/project-phoenix-desktop-agent/releases/latest) for Windows. See the [changelog](CHANGELOG.md) for this release's changes.
 
 Phoenix is in early development. The browser, provider setup, and model chat are implemented. Claude, Codex, and OpenAI-compatible API providers can inspect and operate Phoenix browser tabs through built-in browser tools. Native computer use can inspect and operate Windows apps without an external desktop agent. Browser file transfers are still in progress.
+
+## Safety, and its limits
+
+Phoenix is early software acting in your signed-in browser and on your desktop. Read this before using it on anything that matters.
+
+- Most browser and all desktop actions run **without asking**.
+- The checkpoint only covers Phoenix's browser tools. It judges by button names and form structure, so it can miss a step, and you can switch it off.
+- The never-touch list matches names. It does not recognise every bank or password manager, and it can block harmless pages.
+- A scheduled task's "Reported done" is the model's own statement. Only job applications are checked against a captured confirmation.
+- Web pages can try to instruct the agent. Phoenix treats page text as untrusted, but that is not a guarantee.
+- Automating some sites is against their terms and can get your account restricted. Check before you point Phoenix at one.
+- The installer is not code-signed, so Windows SmartScreen may warn you.
 
 ## What works today
 
@@ -33,13 +45,15 @@ Phoenix is in early development. The browser, provider setup, and model chat are
 - **Hardware acceleration:** Settings → General controls GPU rendering for Phoenix and its web pages. It is enabled by default; changes apply after restarting Phoenix.
 - Saved chats and an activity timeline survive restarts. Phoenix restores the latest chat on launch; older conversations are available from the Chats menu. Activity records contain only tool labels, permission decisions and run outcomes.
 - **Notifications:** review recent task outcomes, agent responses and approval requests in the Notifications panel. Choose which categories alert you; Windows notifications open the related task or chat when Phoenix is in the background. Notification text omits conversation and page content.
-- **Built-in browser tools:** Claude, Codex, and OpenAI-compatible API providers can list tabs, read a bounded accessibility snapshot, extract paged text and links from whole pages, capture a reduced-size screenshot, navigate, click a control by its visible label or snapshot reference, drag between elements, copy or paste, type into ordinary text fields, fill forms in batches, validate required fields, attach files from Phoenix's library, press supported keys, scroll, wait for page elements and use native select controls. Phoenix uses the same WebView2 profile as the visible browser, so user sign-ins carry over. Browser reads and actions run automatically when requested; no browser extension, external desktop agent, or remote-debugging port is required.
-- **Computer use** (enabled by default in new installations): Phoenix controls apps in your current Windows session. Native tools find and open apps registered with Windows, list and restore windows, and inspect accessible controls before clicking, scrolling, dragging, typing, copying, or pasting. Vision-capable models can inspect a window screenshot and click using window-relative coordinates when accessibility controls are missing. Supported providers can use these tools automatically while working on your request. Actions are visible in Activity and can be stopped; apps already opened remain open.
+- **Built-in browser tools:** Claude, Codex, and OpenAI-compatible API providers can list tabs, read a bounded accessibility snapshot, extract paged text and links from whole pages, capture a reduced-size screenshot, navigate, click a control by its visible label or snapshot reference, drag between elements, copy or paste, type into ordinary text fields, fill forms in batches, validate required fields, attach files from Phoenix's library, press supported keys, scroll, wait for page elements and use native select controls. Phoenix uses the same WebView2 profile as the visible browser, so user sign-ins carry over. Browser reads and most actions run automatically, apart from the checkpoint described below; no browser extension, external desktop agent, or remote-debugging port is required.
+- **Computer use** (enabled by default in new installations): Phoenix controls apps in your current Windows session. Native tools find and open apps registered with Windows, list and restore windows, and inspect accessible controls before clicking, scrolling, dragging, typing, copying, or pasting. Vision-capable models can inspect a window screenshot and click using window-relative coordinates when accessibility controls are missing. Supported providers can use these tools automatically while working on your request. Desktop actions are **not** paused for approval. They are visible in Activity and can be stopped; apps already opened remain open.
 - Replies are formatted: headings, lists, tables, code blocks with a Copy button.
 - **Spreadsheets:** the agent can read rows and hyperlink targets from XLSX workbooks saved in the Files library, with bounded results. Live Google Sheets require browser and desktop tools.
 - **Export files and folders:** in Files, select one or more items and choose **Export…** from the toolbar or right-click menu. A native picker starts at your Windows Desktop and lets you choose where to save. Folder exports include every subfolder and file. Folder and multiple-item exports use numbered copies for existing names; exporting a single file asks before replacing it. Exporting keeps the originals in Phoenix.
-- **MCP servers:** install as many as you like (paste the JSON from a server's install instructions, or enter a program or web address), review the exact command before it is saved, test the connection and list its tools, then choose which servers the agent may use. OAuth-protected web servers open sign-in in the browser and keep refreshable tokens in the encrypted vault. Claude, Codex, and OpenAI-compatible API providers can use enabled servers; Enabled-server calls run automatically and appear in chat.
-- **Application tracking:** the agent can check and record job applications or other form submissions, and save user supplied answers in profile notes for future forms. Application records and remembered notes stay in Phoenix's local file library.
+- **MCP servers:** install as many as you like (paste the JSON from a server's install instructions, or enter a program or web address), review the exact command before it is saved, test the connection and list its tools, then choose which servers the agent may use. OAuth-protected web servers open sign-in in the browser and keep refreshable tokens in the encrypted vault. Claude, Codex, and OpenAI-compatible API providers can use enabled servers; Phoenix asks before running a server's tool unless you have chosen to always allow it.
+- **Checkpoint:** before a browser click or key press that looks like it would submit, send, pay or delete, Phoenix shows the site, the button and the filled-in values and waits for **Approve** or **Skip**. It is on by default (Settings → General). It works from names and form structure, so an unusual control can get past it.
+- **Guards:** desktop input is refused on password fields, and the agent is kept away from password managers and banking sites it recognises by name. This list is not complete. A system-wide stop key (**Ctrl+Alt+Esc**, or **Ctrl+Alt+Backspace** if that is taken; Settings shows which) stops the agent from any application.
+- **Application tracking:** an application is recorded as applied only when Phoenix sees a confirmation message after a submit and saves a copy to Files; otherwise it is unverified (English confirmation wording only). The agent can also check and record other form submissions, and save user supplied answers in profile notes for future forms. Application records and remembered notes stay in Phoenix's local file library.
 - **Memory and learning:** Phoenix remembers facts, answers, preferences, and choices you save. In Settings → Memory, opt in to lesson suggestions from completed work; approve, edit, scope, pin, replace, or forget lessons before they are reused. Retrieval is local and bounded.
 - Claude and OpenAI Codex through their command-line clients, plus API-key connections for Gemini, OpenRouter, Mistral, Z.ai, Grok, and DeepSeek. DeepSeek models are discovered from its API; add a key in Settings → AI providers.
 - API keys stored in a Windows DPAPI-encrypted vault; Phoenix does not put vault-backed keys in `config.yaml` or show them again in the UI.
@@ -91,7 +105,7 @@ Visited-site history, saved chat transcripts and agent activity summaries are st
 
 Transcript storage includes the messages you send and the assistant's replies. Text shared from a page is sent for that turn but is not saved as a transcript message; page details repeated in an assistant reply remain part of that reply. Activity summaries never save tool arguments, tool results, page contents, or approval descriptions. These files are local JSON, not encrypted; the folder is protected by the current Windows account's normal file permissions.
 
-Phoenix also stores files, application records, and Memory entries in its local library database. Memory is editable in Settings and can be deleted at any time.
+Phoenix also stores files, application records, captured application confirmations (page text and, when possible, a screenshot, under `applications/proof/` in Files), and Memory entries in its local library database. Memory is editable in Settings and can be deleted at any time.
 
 Notification settings and up to 200 recent notifications are stored locally. Scheduled tasks run while Phoenix is open or running in the system tray; quitting Phoenix stops the scheduler until it is started again.
 

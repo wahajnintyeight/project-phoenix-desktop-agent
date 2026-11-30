@@ -55,6 +55,13 @@ jobs:
           Copy-Item bin/phoenix.exe dist/phoenix-windows-amd64.exe
           Copy-Item bin/phoenix-amd64-installer.exe dist/Phoenix-Setup-windows-amd64.exe
 
+      # After packaging, because the tests embed the built UI.
+      - name: Run tests
+        shell: pwsh
+        run: |
+          go test ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Create and verify signed update manifest
         shell: pwsh
         env:

@@ -2,6 +2,32 @@
 
 Notable Phoenix changes are listed here. Versions use the `vMAJOR.MINOR.PATCH` release tags.
 
+## [0.2.7] - 2026-11-30
+
+A safety and honesty release. Please update: two of the agent's browser tools did not work in 0.2.6.
+
+### Added
+
+- A checkpoint before browser clicks and key presses that look like they would submit, send, pay or delete. It shows the site, the button and the filled-in values, with Approve and Skip. On by default; Settings > General turns it off.
+- Desktop guards: no typing, pasting or key presses into password fields, and a never-touch list for password managers and banking.
+- A system-wide stop key: Ctrl+Alt+Esc, or Ctrl+Alt+Backspace if that is taken. Settings shows which.
+- Applications count as applied only when Phoenix sees a confirmation after a submit and saves a copy to Files.
+
+### Changed
+
+- A scheduled task without an explicit report is shown as Unverified, and "Done" now reads "Reported done".
+- Replies are shorter and easier to scan.
+
+### Fixed
+
+- The click-by-text and whole-page extract browser tools were rejected before they could run.
+
+### Good to know
+
+- Desktop actions are still not paused for approval, and the checkpoint can miss unusual controls.
+- The never-touch list includes PayPal, Wise and Revolut, so the agent can no longer help on those sites.
+- Confirmation detection reads English wording only.
+
 ## [0.2.6] - 2026-11-26
 
 ### Added
