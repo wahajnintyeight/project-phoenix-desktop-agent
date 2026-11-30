@@ -26,12 +26,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Add-Content $env:GITHUB_PATH "$env:USERPROFILE\go\bin"
 
+      # Chocolatey's feed has outages and choco can still exit 0, so check for makensis and
+      # fall back to the official zip, pinned by checksum.
       - name: Install NSIS
         shell: pwsh
         run: |
           choco install nsis --yes --no-progress
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Add-Content $env:GITHUB_PATH (Join-Path ${env:ProgramFiles(x86)} 'NSIS')
+          $dir = Join-Path ${env:ProgramFiles(x86)} 'NSIS'
+          if (-not (Test-Path (Join-Path $dir 'makensis.exe'))) {
+            $zip = Join-Path $env:RUNNER_TEMP 'nsis.zip'
+            curl.exe -fsSL --retry 5 -o $zip 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+            if ($hash -ne 'ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8') { throw "Unexpected NSIS download: $hash" }
+            Expand-Archive $zip $env:RUNNER_TEMP
+            $dir = Join-Path $env:RUNNER_TEMP 'nsis-3.13'
+          }
+          if (-not (Test-Path (Join-Path $dir 'makensis.exe'))) { throw 'NSIS was not installed.' }
+          Add-Content $env:GITHUB_PATH $dir
 
       - name: Set release version and generate Wails assets
         shell: pwsh
