@@ -38,7 +38,9 @@ type Browser struct {
 	DarkMode  bool   `yaml:"dark_mode,omitempty"`
 	// AutoSubmit turns off the stop before submit, send, pay and delete.
 	AutoSubmit bool `yaml:"auto_submit,omitempty"`
-	DisableGPU bool `yaml:"disable_gpu,omitempty"`
+	// TrustedSites are hosts where the user chose "Always approve" at that stop.
+	TrustedSites []string `yaml:"trusted_sites,omitempty"`
+	DisableGPU   bool     `yaml:"disable_gpu,omitempty"`
 }
 
 // DefaultSearchURL is used when none is configured.
@@ -82,7 +84,7 @@ type Providers struct {
 type Config struct {
 	Providers Providers `yaml:"providers"`
 	Browser   Browser   `yaml:"browser,omitempty"`
-	Desktop   Desktop   `yaml:"desktop,omitempty"`
+	Desktop   Desktop   `yaml:"desktop"` // no omitempty: "off" must be written
 	Voice     Voice     `yaml:"voice,omitempty"`
 	// MCPServers are the installed MCP servers by name. Entries run programs or call URLs, so
 	// they are validated on load and only the Settings UI may change them.
@@ -108,9 +110,15 @@ type Store struct {
 
 // OpenStore loads path (defaults when missing).
 func OpenStore(path string) (*Store, error) {
+	_, statErr := os.Stat(path)
 	cfg, err := Load(path)
 	if err != nil {
 		return nil, err
+	}
+	// Write a new install's defaults now: once it has data, a missing file reads as an
+	// existing install. If this fails, the next Update reports the problem.
+	if errors.Is(statErr, os.ErrNotExist) {
+		_ = cfg.Save(path)
 	}
 	return &Store{path: path, cfg: cfg}, nil
 }
@@ -151,12 +159,16 @@ func DefaultPath() (string, error) {
 	return filepath.Join(appData, "Phoenix", "config.yaml"), nil
 }
 
-// Load reads path. A missing file yields the defaults.
+// Load reads path. A missing file yields the defaults. Computer use is off for a new
+// install; installs that predate that keep it on unless they turned it off.
 func Load(path string) (*Config, error) {
 	c := &Config{Desktop: Desktop{Enabled: true}}
 	b, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
+		// An install that never saved a config still has its library.
+		_, libErr := os.Stat(filepath.Join(filepath.Dir(path), "library.db"))
+		c.Desktop.Enabled = libErr == nil
 	case err != nil:
 		return nil, err
 	default:

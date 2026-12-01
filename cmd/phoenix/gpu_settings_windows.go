@@ -26,6 +26,7 @@ func pushGPUPreference() {
 		return
 	}
 	pushStopKey()
+	pushTrustedSites()
 	post("u"+fs+"submit-check"+fs+"checked"+fs+jsonString(submitCheckpointOn()), "u"+fs+"submit-check"+fs+"disabled"+fs+"false")
 	disabled := false
 	cfgStore.View(func(c *config.Config) { disabled = c.Browser.DisableGPU })
@@ -43,6 +44,24 @@ func setGPUPreference(fields []string) {
 		return
 	}
 	post("t" + fs + "gpu-status" + fs + "Restart Phoenix to apply this setting.")
+}
+
+func pushTrustedSites() {
+	sites := []string{}
+	if cfgStore != nil {
+		cfgStore.View(func(c *config.Config) { sites = append(sites, c.Browser.TrustedSites...) })
+	}
+	post("u" + fs + "trusted-sites" + fs + "data" + fs + jsonString(sites))
+}
+
+func revokeTrustedSite(fields []string) { // v revokesite <host>
+	if len(fields) != 3 {
+		return
+	}
+	if err := setSiteTrusted(fields[2], false); err != nil {
+		logf("remove trusted site: %v", err)
+	}
+	pushTrustedSites()
 }
 
 func setSubmitCheckpoint(fields []string) {

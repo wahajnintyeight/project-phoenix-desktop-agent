@@ -207,7 +207,9 @@ func onMessage(message string) {
 	case "g":
 		// Chat text is private: log the operation only.
 		if len(f) > 1 {
-			logf("msg g %s", f[1])
+			if f[1] != "attach" { // one message per chunk
+				logf("msg g %s", f[1])
+			}
 		}
 	case "k":
 		// Task instructions are private: log the operation only.
@@ -260,6 +262,8 @@ func onMessage(message string) {
 			setGPUPreference(f)
 		} else if len(f) > 1 && f[1] == "submitcheck" {
 			setSubmitCheckpoint(f)
+		} else if len(f) > 1 && f[1] == "revokesite" {
+			revokeTrustedSite(f)
 		} else {
 			handleProviderOp(f)
 		}

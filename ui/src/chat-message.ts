@@ -1,3 +1,5 @@
+import { splitAttachments } from "./attachment-text";
+import { attachmentList } from "./attachments";
 import { ChoiceMenus, splitChoices, type ChoiceAnswer, type ChoiceMode, type ChoiceSet } from "./choices";
 import { el } from "./dom";
 import { icon } from "./icons";
@@ -65,7 +67,9 @@ export class Msg {
 
   set(text: string): void {
     this.#raw = text;
-    this.text.textContent = text;
+    const sent = this.who === "You" ? splitAttachments(text) : { text, paths: [] };
+    this.text.textContent = sent.text;
+    if (sent.paths.length) this.text.append(attachmentList(sent.paths));
     if (this.copy.isConnected && (this.who === "You" || this.box.classList.contains("chat-ai"))) this.copy.hidden = text === "";
   }
 

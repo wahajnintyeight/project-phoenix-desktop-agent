@@ -10,6 +10,7 @@ import (
 func TestTaskOutcome(t *testing.T) {
 	for _, c := range []struct{ in, status, report string }{
 		{"DONE: 4 applied, 2 skipped", "ok", "4 applied, 2 skipped"},
+		{"Applied to Acme and checked two other roles.\nDONE: 1 applied, 2 skipped", "ok", "1 applied, 2 skipped"},
 		{"Working on it.\n**DONE:** sent 3 emails", "ok", "sent 3 emails"},
 		{"BLOCKED: LinkedIn asks for a login", "blocked", "LinkedIn asks for a login"},
 		{"DONE: all clear\n```choices\nNext?\n- Again\n```", "ok", "all clear"},

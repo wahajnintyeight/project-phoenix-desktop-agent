@@ -36,6 +36,7 @@ type Request struct {
 	Summary    string `json:"summary"` // plain words for the user, built by Phoenix, never by the model
 	Persistent bool   `json:"persistent,omitempty"`
 	Checkpoint bool   `json:"checkpoint,omitempty"` // a one-time stop before an irreversible step
+	Site       string `json:"site,omitempty"`       // checkpoint host the user may always approve
 }
 
 // Decision is the user's answer.

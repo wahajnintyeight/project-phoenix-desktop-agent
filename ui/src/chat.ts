@@ -12,6 +12,8 @@ import "./setup-card";
 import { send } from "./protocol";
 import { resolveSlashCommand, searchSlashCommands, type SlashCommandDefinition } from "./slash-commands";
 import "./mentions";
+import { PhAttachments } from "./attachments";
+import { withAttachments } from "./attachment-text";
 import type { MentionPicker } from "./mentions";
 import { CompactReply } from "./compact-reply";
 import { when } from "./chat-time";
@@ -37,7 +39,7 @@ export interface ChatEvent {
   cost?: number;
   id?: string;
   cls?: "look" | "act" | "connected" | "submit";
-  decision?: "allow" | "all" | "always" | "deny";
+  decision?: "allow" | "all" | "always" | "site" | "deny";
   toolId?: string;
   server?: string;
   toolName?: string;
@@ -100,6 +102,7 @@ export class PhChat extends HTMLElement {
   readonly #input = el("textarea", "chat-input");
   readonly #commandMenu = el("div", "slash-menu");
   readonly #send = el("button", "send-btn");
+  readonly #files = new PhAttachments();
   readonly #voice = createVoiceButton();
   readonly #queue = el("div", "chat-queue"); // messages waiting for the agent, with Steer and remove
   readonly #share = el("button", "share-chip");
@@ -245,9 +248,12 @@ export class PhChat extends HTMLElement {
     this.#syncSend();
 
     const bar = el("div", "composer-bar");
-    bar.append(this.#share, picker, this.#voice, this.#send);
+    bar.append(this.#files.button, this.#share, picker, this.#voice, this.#send);
     const composer = el("div", "composer");
-    composer.append(this.#compactStatus, this.#compactReply.element, this.#input, bar);
+    this.#files.id = "chat-attachments"; // Go addresses it by this id
+    this.#files.addEventListener("change", () => this.#syncSend());
+    this.#bindFileInput();
+    composer.append(this.#compactStatus, this.#compactReply.element, this.#files, this.#input, bar);
     const wrap = el("div", "chat-composer");
     this.#queue.hidden = true;
     this.#queue.setAttribute("role", "list");
@@ -310,7 +316,7 @@ export class PhChat extends HTMLElement {
     }, { passive: true });
     mentions.attach(this.#input);
     // While the agent works the button is Stop; with text in the box it queues that message.
-    this.#send.addEventListener("click", () => (this.#running && this.#input.value.trim() === "" ? send("g", "stop") : this.#submitInput()), { passive: true });
+    this.#send.addEventListener("click", () => (this.#send.dataset["mode"] === "stop" ? send("g", "stop") : this.#submitInput()), { passive: true });
     this.#share.addEventListener("click", () => this.#setShare(!this.#shareOn), { passive: true });
     this.#newChat.addEventListener("click", () => { this.#chatHistory.open = false; send("g", "new"); }, { passive: true });
     document.addEventListener("pointerdown", this.#closeHistory, { passive: true });
@@ -404,6 +410,29 @@ export class PhChat extends HTMLElement {
     try { localStorage.setItem("phoenix.sharePage", on ? "1" : "0"); } catch { /* ignore */ }
   }
 
+  /** Files can also be dropped anywhere on the panel or pasted into the message box. */
+  #bindFileInput(): void {
+    const hasFiles = (e: DragEvent): boolean => !!e.dataTransfer?.types.includes("Files");
+    let depth = 0;
+    const end = (): void => { depth = 0; delete this.dataset["dropping"]; };
+    this.addEventListener("dragenter", (e) => { if (hasFiles(e)) { depth++; this.dataset["dropping"] = ""; } });
+    this.addEventListener("dragleave", (e) => { if (hasFiles(e) && --depth <= 0) end(); });
+    this.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+    this.addEventListener("drop", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      end();
+      this.#files.add(Array.from(e.dataTransfer?.files ?? []));
+    });
+    this.#input.addEventListener("paste", (e) => {
+      const files = Array.from(e.clipboardData?.files ?? []);
+      // Copied text sometimes carries a picture of itself; the text is what was meant.
+      if (!files.length || e.clipboardData?.getData("text/plain")) return;
+      e.preventDefault();
+      this.#files.add(files);
+    });
+  }
+
   #resizeInput(): void {
     this.#input.style.height = "auto";
     this.#input.style.height = `${this.#input.scrollHeight}px`;
@@ -411,13 +440,13 @@ export class PhChat extends HTMLElement {
 
   /** Send is Stop while a reply is on its way, and disabled while there is nothing to send. */
   #syncSend(): void {
-    const empty = this.#input.value.trim() === "";
+    const empty = this.#input.value.trim() === "" && this.#files.paths.length === 0;
     const stop = this.#running && empty;
     this.#send.replaceChildren(icon(stop ? "stop" : "arrowUp", 16));
     this.#send.dataset["mode"] = stop ? "stop" : "send";
     this.#send.setAttribute("aria-label", stop ? "Stop" : this.#running ? "Add to queue" : "Send message");
     this.#send.title = this.#running && !empty ? "Add to queue" : "";
-    this.#send.disabled = !this.#running && empty;
+    this.#send.disabled = !stop && (empty || this.#files.busy);
   }
 
   /** Waiting messages sit above the composer; Steer interrupts the agent with one now. */
@@ -443,12 +472,15 @@ export class PhChat extends HTMLElement {
   }
 
   #submit(): void {
-    const text = this.#input.value.trim();
-    if (!text) return;
+    const typed = this.#input.value.trim();
+    const paths = this.#files.paths;
+    if (this.#files.busy || (!typed && !paths.length)) return; // wait until every file is saved
+    const text = withAttachments(typed, paths);
     prepareVoicePlayback();
     // While the agent is busy Go queues the message; it is shown when it starts.
     if (!this.#running) this.#setRunning(true);
     send("g", "send", text, this.#shareOn ? "1" : "0");
+    this.#files.sent();
     this.#input.value = "";
     this.#resizeInput();
     this.#syncSend();
@@ -623,6 +655,7 @@ export class PhChat extends HTMLElement {
     actions.append(button(submit ? "Approve" : "Allow", "allow", "btn btn-primary btn-sm"));
     if (act) actions.append(button("Allow this tool for this message", "all", "btn btn-sm"));
     if (ev.cls === "connected") actions.append(button("Always allow this tool", "always", "btn btn-sm"));
+    if (submit && ev.server) actions.append(button(`Always approve on ${ev.server}`, "always", "btn btn-sm"));
     actions.append(button(submit ? "Skip" : "Decline", "deny", "btn btn-quiet btn-sm"));
     card.append(actions);
     this.#log.append(card);
@@ -823,7 +856,7 @@ export class PhChat extends HTMLElement {
       case "approved": {
         this.#setCompactStatus(ev.decision === "deny" ? "Tool declined" : "Thinking…");
         const card = this.#log.querySelector<HTMLElement>(`.chat-approval[data-id="${CSS.escape(ev.id ?? "")}"]`);
-        if (card) this.#answer(card, ev.decision === "deny" ? "Declined" : ev.decision === "always" ? "Always allowed this tool · manage in Computer Use settings" : ev.decision === "all" ? "Allowed this tool for this message" : "Allowed");
+        if (card) this.#answer(card, ev.decision === "deny" ? "Declined" : ev.decision === "site" ? "Always approved on this site · manage in Settings → General" : ev.decision === "always" ? "Always allowed this tool · manage in Computer Use settings" : ev.decision === "all" ? "Allowed this tool for this message" : "Allowed");
         break;
       }
       case "note":

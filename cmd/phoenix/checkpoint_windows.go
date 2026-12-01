@@ -6,7 +6,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"regexp"
+	"slices"
 	"strings"
 
 	"phoenix/internal/browser"
@@ -39,6 +41,39 @@ func needsCheckpoint(t checkpointTarget) bool {
 		return true
 	}
 	return !t.SearchForm && (t.Submits || t.MultiLine)
+}
+
+// alwaysAsk are steps that cost money or destroy something: "Always approve" never covers them.
+var alwaysAsk = regexp.MustCompile(`(?i)\b(pay|buy|order|checkout|purchase|subscribe|donate|transfer|withdraw|delete|remove)\b`)
+
+// trustableSite is the host the user may always approve for this target, or "".
+func trustableSite(host, name string) string {
+	if alwaysAsk.MatchString(name) {
+		return ""
+	}
+	return strings.ToLower(host)
+}
+
+func siteTrusted(site string) bool {
+	trusted := false
+	if site != "" && cfgStore != nil {
+		cfgStore.View(func(c *config.Config) { trusted = slices.Contains(c.Browser.TrustedSites, site) })
+	}
+	return trusted
+}
+
+func setSiteTrusted(site string, on bool) error {
+	if cfgStore == nil {
+		return errors.New("settings could not be loaded")
+	}
+	return cfgStore.Update(func(c *config.Config) {
+		// A new slice: readers may still hold the old one.
+		sites := slices.DeleteFunc(slices.Clone(c.Browser.TrustedSites), func(s string) bool { return s == site })
+		if on {
+			sites = append(sites, site)
+		}
+		c.Browser.TrustedSites = sites
+	})
 }
 
 func submitCheckpointOn() bool {
@@ -85,32 +120,33 @@ return {name:name,submits:submits,searchForm:searchForm,multiLine:multiLine,fiel
 }`
 
 // checkpointFor reports whether a browser call must wait for the user, and what to show.
-func checkpointFor(ctx context.Context, call browser.Call) (summary string, needed bool) {
+// site is set when the user may choose to always approve this kind of step there.
+func checkpointFor(ctx context.Context, call browser.Call) (summary, site string, needed bool) {
 	switch call.Tool {
 	case "browser_click", "browser_click_text", "browser_press":
 	default:
-		return "", false
+		return "", "", false
 	}
 	args, err := decodeBrowserCall(call)
 	if err != nil {
-		return "", false // the call itself will fail
+		return "", "", false // the call itself will fail
 	}
 	tabID := browserArgsTabID(args)
 	state, err := browserTab(ctx, tabID)
 	if err != nil || state.Kind != kindWeb || state.Epoch == 0 {
-		return "", false
+		return "", "", false
 	}
 	key, nodeID := "", 0
 	switch a := args.(type) {
 	case browser.PressArgs:
 		if a.Key != "Enter" && a.Key != "Space" {
-			return "", false
+			return "", "", false
 		}
 		key = a.Key
 	case browser.RefArgs:
 		ref, err := browserCachedRef(tabID, a.Ref, state.Epoch)
 		if err != nil || !browserClickableRole(ref.Role) {
-			return "", false
+			return "", "", false
 		}
 		nodeID = ref.BackendNodeID
 	case browser.ClickTextArgs:
@@ -124,13 +160,13 @@ func checkpointFor(ctx context.Context, call browser.Call) (summary string, need
 		}
 		session.opMu.Unlock()
 		if err != nil || !ok {
-			return "", false // nothing to click
+			return "", "", false // nothing to click
 		}
 	}
 
 	target, err := readTarget(ctx, state, nodeID, key)
 	if err == nil && !needsCheckpoint(target) {
-		return "", false
+		return "", "", false
 	}
 	what := "Press " + key
 	if key == "" {
@@ -138,16 +174,29 @@ func checkpointFor(ctx context.Context, call browser.Call) (summary string, need
 	}
 	if err != nil {
 		// Unreadable target: ask rather than guess.
-		return what + " on a control Phoenix could not inspect, at " + browserApp(state.Host), true
+		return what + " on a control Phoenix could not inspect, at " + browserApp(state.Host), "", true
 	}
 	if target.Name != "" {
 		what += " \"" + approvalBrowserText(target.Name, 80) + "\""
 	}
 	summary = what + " on " + browserApp(state.Host)
+	// Before the fields, so clipping never drops it.
+	if warning := siteWarning(state.Host); warning != "" {
+		summary += "\n" + warning
+	}
 	for _, f := range target.Fields {
 		summary += "\n" + approvalBrowserText(f, 110)
 	}
-	return summary, true
+	return summary, trustableSite(state.Host, target.Name), true
+}
+
+// siteWarning is the account risk to show on the checkpoint for a site, or "".
+func siteWarning(host string) string {
+	host, _, _ = strings.Cut(strings.ToLower(host), ":")
+	if host == "linkedin.com" || strings.HasSuffix(host, ".linkedin.com") {
+		return "Warning: LinkedIn's terms forbid automation. Your account could be restricted."
+	}
+	return ""
 }
 
 func readTarget(ctx context.Context, state browserTabState, nodeID int, key string) (checkpointTarget, error) {
@@ -210,11 +259,11 @@ func neverTouchCall(ctx context.Context, call browser.Call) bool {
 
 // passCheckpoint waits for the user's answer. With no way to ask, the answer is no.
 func passCheckpoint(ctx context.Context, run *browserRun, call browser.Call) bool {
-	summary, needed := checkpointFor(ctx, call)
+	summary, site, needed := checkpointFor(ctx, call)
 	if !needed {
 		return true
 	}
-	allowed := !submitCheckpointOn() || askCheckpoint(ctx, run, summary)
+	allowed := !submitCheckpointOn() || siteTrusted(site) || askCheckpoint(ctx, run, summary, site)
 	if allowed {
 		noteSubmit(checkpointTab(call))
 	}
@@ -229,7 +278,7 @@ func checkpointTab(call browser.Call) int {
 	return browserArgsTabID(args)
 }
 
-func askCheckpoint(ctx context.Context, run *browserRun, summary string) bool {
+func askCheckpoint(ctx context.Context, run *browserRun, summary, site string) bool {
 	if run.confirm == nil {
 		return false
 	}
@@ -237,7 +286,7 @@ func askCheckpoint(ctx context.Context, run *browserRun, summary string) bool {
 	allowed, err := approver.Approve(ctx, desktop.Request{
 		// A fresh tool name each time, so one approval never covers the next.
 		Class: desktop.Act, Tool: "submit-" + randomSnapshotNonce(), App: "Phoenix browser",
-		Summary: summary, Checkpoint: true,
+		Summary: summary, Checkpoint: true, Site: site,
 	})
 	return err == nil && allowed
 }

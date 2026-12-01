@@ -59,14 +59,14 @@ func desktopServer(run *desktop.Run) (mcp.Resolved, error) {
 // in the background (the agent is usually working in some other window).
 func onApprovalRequest(p desktop.Pending) {
 	addAgentActivity("approval", "Agent requested permission", "pending", 0)
-	cls := string(p.Request.Class)
+	cls, site := string(p.Request.Class), ""
 	if p.Request.Persistent {
 		cls = "connected"
 	}
 	if p.Request.Checkpoint {
-		cls = "submit"
+		cls, site = "submit", p.Request.Site
 	}
-	postChat(chatEvent{K: "approve", ID: p.ID, Cls: cls, Text: p.Request.Summary})
+	postChat(chatEvent{K: "approve", ID: p.ID, Cls: cls, Text: p.Request.Summary, Server: site})
 	notifyUser("approval", "Agent needs your approval", chat.currentID, true)
 }
 
@@ -86,6 +86,14 @@ func answerApproval(id, decision string) {
 			decision = "all"
 		} else {
 			pushDesktop()
+		}
+	} else if ok && decision == "always" && req.Checkpoint && req.Site != "" {
+		if err := setSiteTrusted(req.Site, true); err != nil {
+			logf("save trusted site: %v", err)
+			decision = "allow"
+		} else {
+			decision = "site"
+			pushTrustedSites()
 		}
 	} else if decision == "always" {
 		decision = "all"

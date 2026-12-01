@@ -26,6 +26,7 @@ const modules = {
   "./chat-choice-vault": { ChatChoiceVault: class { show() {} } },
   "./compact-reply": { CompactReply: class { setStreaming() {} clear() {} } },
   "./voice": { createVoiceButton: () => new Element() },
+  "./attachments": { PhAttachments: class extends Element { button = new Element(); paths = []; busy = false; sent() {} } },
 };
 const sandbox = { exports: {}, require: (name) => modules[name] ?? {}, HTMLElement: Element, ResizeObserver: class {}, document: {}, customElements: { define() {} }, requestAnimationFrame: () => 1 };
 const source = await readFile(new URL("./chat.ts", import.meta.url), "utf8");

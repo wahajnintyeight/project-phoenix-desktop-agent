@@ -54,6 +54,7 @@
 .workspace[data-agent-mode="drawer"][data-drawer-collapsed="true"] ph-chat .chat-head,
 .workspace[data-agent-mode="drawer"][data-drawer-collapsed="true"] ph-chat .chat-log-wrap,
 .workspace[data-agent-mode="drawer"][data-drawer-collapsed="true"] ph-chat .chat-queue { display: none; }
+.workspace[data-agent-mode="drawer"][data-drawer-collapsed="true"] ph-chat :is(.attach-btn, ph-attachments) { display: none; }
 .workspace[data-agent-mode="drawer"][data-drawer-collapsed="true"] ph-chat .chat-composer { position: absolute; inset: 0; padding: 0; overflow: visible; }
 .workspace[data-agent-mode="drawer"][data-drawer-collapsed="true"] ph-chat .composer {
   display: flex;

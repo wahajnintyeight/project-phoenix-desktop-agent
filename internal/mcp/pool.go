@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"regexp"
 	"sort"
 	"strings"
@@ -20,14 +22,16 @@ import (
 // Pool keeps the user's MCP servers connected for the life of the app. Starting a server (an
 // npx download, a Python venv, a TLS handshake) and listing its tools is slow, so it is done
 // once at launch, not once per chat message: a run takes the already-open session and its
-// cached tool list. A server that dies is reconnected on next use, and one that failed
-// recently is skipped for a short while so a broken entry cannot stall every message.
+// cached tool list. A web server that drops is reconnected straight away (a local one on next
+// use), and one that failed recently is skipped for a short while so a broken entry cannot
+// stall every message.
 type Pool struct {
 	// Trace, when set, receives one line per connect with its duration (never a secret).
 	Trace func(format string, args ...any)
 
 	mu      sync.Mutex
 	entries map[string]*poolEntry
+	good    map[string]string // name -> fingerprint of servers that have connected before
 	closed  bool
 }
 
@@ -40,6 +44,9 @@ type poolEntry struct {
 	err     error
 	failed  time.Time
 	stale   bool // the server said its tool list changed
+	ctx     context.Context
+	cancel  context.CancelFunc // ends a connect that is still retrying
+	delays  []time.Duration    // pauses between attempts after a transient failure
 }
 
 type poolTool struct {
@@ -53,8 +60,20 @@ const (
 	retryAfter     = 20 * time.Second // do not hammer a server that just failed
 )
 
+// Retry schedule for web servers, as Claude Code does it: three more tries for a first connect,
+// five with doubling pauses after a drop.
+var (
+	connectDelays   = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
+	reconnectDelays = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second}
+	// knownWait is how long a run waits for a server that has worked before: running without
+	// a tool the chat already relies on is worse than a slower reply.
+	knownWait = 15 * time.Second
+	// stableAfter keeps a server that accepts and drops at once from being redialled forever.
+	stableAfter = 10 * time.Second
+)
+
 // NewPool returns an empty pool.
-func NewPool() *Pool { return &Pool{entries: map[string]*poolEntry{}} }
+func NewPool() *Pool { return &Pool{entries: map[string]*poolEntry{}, good: map[string]string{}} }
 
 // fingerprint changes whenever anything that affects the connection changes, including secret
 // values (hashed, so the value itself is never kept as a key).
@@ -143,6 +162,7 @@ func (p *Pool) Close() {
 }
 
 func (e *poolEntry) close() {
+	e.cancel()
 	<-e.ready
 	if e.session != nil {
 		_ = e.session.Close()
@@ -179,9 +199,7 @@ func (p *Pool) acquire(ctx context.Context, s Resolved) (*poolEntry, error) {
 		}
 	}
 	if e == nil {
-		e = &poolEntry{fp: fp, ready: make(chan struct{})}
-		p.entries[s.Name] = e
-		go p.connect(e, s)
+		e = p.startLocked(s, fp, connectDelays)
 	}
 	p.mu.Unlock()
 
@@ -201,45 +219,124 @@ func (p *Pool) acquire(ctx context.Context, s Resolved) (*poolEntry, error) {
 	return e, nil
 }
 
+// startLocked registers a new entry and connects it in the background. p.mu is held.
+func (p *Pool) startLocked(s Resolved, fp string, delays []time.Duration) *poolEntry {
+	e := &poolEntry{fp: fp, ready: make(chan struct{}), delays: delays}
+	e.ctx, e.cancel = context.WithTimeout(context.Background(), connectTimeout)
+	p.entries[s.Name] = e
+	go p.connect(e, s)
+	return e
+}
+
 func (p *Pool) connect(e *poolEntry, s Resolved) {
 	started := time.Now()
 	defer close(e.ready)
-	ctx, cancel := context.WithTimeout(context.Background(), connectTimeout)
-	defer cancel()
-	fail := func(err error) {
-		e.err, e.failed = scrub(err, s), time.Now()
-		if p.Trace != nil {
-			p.Trace("mcp pool: %s unavailable after %dms", s.Name, time.Since(started).Milliseconds())
+	defer e.cancel()
+	var (
+		session *sdk.ClientSession
+		cleanup func()
+		tools   []poolTool
+		err     error
+	)
+	for attempt := 0; ; attempt++ {
+		session, cleanup, err = connectSession(e.ctx, s, func() { e.stale = true })
+		if err == nil {
+			if tools, err = listTools(e.ctx, session, s); err != nil {
+				_ = session.Close()
+				cleanup()
+			}
+		}
+		if err == nil || s.Transport != HTTP || attempt >= len(e.delays) || !transient(err) {
+			break
+		}
+		p.trace("mcp pool: %s attempt %d failed, retrying: %v", s.Name, attempt+1, scrub(err, s))
+		select {
+		case <-time.After(e.delays[attempt]):
+		case <-e.ctx.Done():
+		}
+		if e.ctx.Err() != nil {
+			break
 		}
 	}
-	session, cleanup, err := connectSession(ctx, s, func() { e.stale = true })
 	if err != nil {
-		fail(err)
-		return
-	}
-	tools, err := listTools(ctx, session, s)
-	if err != nil {
-		_ = session.Close()
-		cleanup()
-		fail(err)
+		e.err, e.failed = scrub(err, s), time.Now()
+		p.trace("mcp pool: %s unavailable after %dms: %v", s.Name, time.Since(started).Milliseconds(), e.err)
 		return
 	}
 	e.session, e.cleanup, e.tools = session, cleanup, tools
-	if p.Trace != nil {
-		p.Trace("mcp pool: %s connected in %dms (%d tools)", s.Name, time.Since(started).Milliseconds(), len(tools))
-	}
-	// If the server goes away (crash, update, network), forget it so the next use reconnects.
+	p.mu.Lock()
+	p.good[s.Name] = e.fp
+	p.mu.Unlock()
+	p.trace("mcp pool: %s connected in %dms (%d tools)", s.Name, time.Since(started).Milliseconds(), len(tools))
+	up := time.Now()
+	// If the server goes away (crash, update, network), forget it. A web server is redialled at
+	// once so the next message does not pay for it; a local program is restarted on next use.
 	go func() {
-		_ = session.Wait()
+		err := session.Wait()
 		p.mu.Lock()
+		// Sync, Close and reopen unregister first, so only an unexpected drop finds itself here.
 		if p.entries[s.Name] == e {
 			delete(p.entries, s.Name)
+			if s.Transport == HTTP && !p.closed && time.Since(up) >= stableAfter {
+				p.startLocked(s, e.fp, reconnectDelays)
+			}
 		}
 		p.mu.Unlock()
-		if p.Trace != nil {
-			p.Trace("mcp pool: %s disconnected", s.Name)
+		if err != nil {
+			err = scrub(err, s)
 		}
+		p.trace("mcp pool: %s disconnected after %s: %v", s.Name, time.Since(up).Round(time.Second), err)
 	}()
+}
+
+func (p *Pool) trace(format string, args ...any) {
+	if p.Trace != nil {
+		p.Trace(format, args...)
+	}
+}
+
+// transient says whether trying again could help. Sign-in and "not found" answers will not
+// change by themselves (and retrying a sign-in could open the browser again).
+func transient(err error) bool {
+	var netErr net.Error
+	if errors.As(err, &netErr) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) {
+		return true
+	}
+	text := err.Error()
+	for _, s := range []string{"Internal Server Error", "Bad Gateway", "Service Unavailable", "Gateway Timeout", "Too Many Requests", "connection refused", "connection reset"} {
+		if strings.Contains(text, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// reopen replaces a session the server no longer knows and returns the new one.
+func (p *Pool) reopen(ctx context.Context, s Resolved, old *sdk.ClientSession) (*sdk.ClientSession, error) {
+	p.mu.Lock()
+	if e := p.entries[s.Name]; e != nil {
+		select {
+		case <-e.ready:
+			if e.session == old {
+				delete(p.entries, s.Name)
+				go e.close()
+			}
+		default:
+		}
+	}
+	p.mu.Unlock()
+	e, err := p.acquire(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	return e.session, nil
+}
+
+// knows says whether this exact server has connected since launch.
+func (p *Pool) knows(s Resolved) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.good[s.Name] == fingerprint(s)
 }
 
 func (p *Pool) relist(ctx context.Context, e *poolEntry, s Resolved) error {
@@ -313,7 +410,7 @@ func (p *Pool) OpenAvailable(ctx context.Context, pooled, ephemeral []Resolved) 
 // closed with the runtime. Pooled sessions are never closed by Runtime.Close.
 //
 // wait bounds how long the run waits for pooled servers that are still connecting (0 waits for
-// them all). A message should never sit behind a slow npx download: servers that are not ready
+// them all); one that has worked before gets up to knownWait. A message should never sit behind a slow npx download: servers that are not ready
 // in time are returned as starting, the run goes ahead without them, and their connection
 // carries on in the background for the next message. unavailable lists servers that failed.
 func (p *Pool) OpenRun(ctx context.Context, pooled, ephemeral []Resolved, wait time.Duration) (rt *Runtime, unavailable, starting []string, err error) {
@@ -382,6 +479,7 @@ func (p *Pool) OpenRun(ctx context.Context, pooled, ephemeral []Resolved, wait t
 		defer t.Stop()
 		timeout = t.C
 	}
+	extended := false
 collect:
 	for got := 0; got < len(pooled); {
 		select {
@@ -389,6 +487,15 @@ collect:
 			results[res.i] = &res
 			got++
 		case <-timeout:
+			if !extended && knownWait > wait {
+				for i, s := range pooled {
+					extended = extended || results[i] == nil && p.knows(s)
+				}
+				if extended {
+					timeout = time.After(knownWait - wait)
+					continue
+				}
+			}
 			break collect
 		case <-ctx.Done():
 			r.Close()
@@ -401,6 +508,16 @@ collect:
 			starting = append(starting, s.Name)
 		case res.err != nil || !add(s, res.e.session, res.e.tools, false):
 			unavailable = append(unavailable, s.Name)
+		default:
+			reopen := func(ctx context.Context, old *sdk.ClientSession) (*sdk.ClientSession, error) {
+				return p.reopen(ctx, s, old)
+			}
+			for name, t := range r.targets {
+				if t.session == res.e.session {
+					t.reopen = reopen
+					r.targets[name] = t
+				}
+			}
 		}
 	}
 	return r, unavailable, starting, nil

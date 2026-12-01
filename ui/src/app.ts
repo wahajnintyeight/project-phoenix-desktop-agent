@@ -12,6 +12,7 @@ import "./theme-picker";
 import { initTheme } from "./themes";
 import "./mcp-settings";
 import "./desktop-settings";
+import "./trusted-sites";
 import "./files-view";
 // Keep the bare import: chat registers the <ph-chat> custom element as a side effect.
 import "./chat";

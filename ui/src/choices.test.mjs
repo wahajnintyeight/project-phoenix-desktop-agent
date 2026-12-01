@@ -6,7 +6,7 @@ import ts from "typescript";
 
 class Element {
   constructor(tag, className, text = "") {
-    Object.assign(this, { tag, className, textContent: text, children: [], attrs: {}, handlers: {}, value: "", disabled: false });
+    Object.assign(this, { tag, className, textContent: text, children: [], attrs: {}, handlers: {}, value: "", disabled: false, classList: { add() {} } });
   }
   append(...children) { for (const child of children) { child.parent = this; this.children.push(child); } }
   insertBefore(child, reference) { child.parent = this; this.children.splice(this.children.indexOf(reference), 0, child); }
@@ -19,7 +19,7 @@ class Element {
 
 const source = await readFile(new URL("./choices.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-const sandbox = { exports: {}, require: (name) => name === "./dom" ? { el: (tag, cls, text) => new Element(tag, cls, text) } : {} };
+const sandbox = { exports: {}, require: (name) => name === "./dom" ? { el: (tag, cls, text) => new Element(tag, cls, text) } : name === "./voice" ? { createVoiceButton: () => new Element("button") } : {} };
 vm.runInNewContext(compiled, sandbox);
 const { ChoiceMenus } = sandbox.exports;
 const first = { question: "Which board?", options: ["Indeed", "LinkedIn"], kind: "question" };
@@ -29,7 +29,7 @@ const menus = new ChoiceMenus((value) => { answers = value; });
 menus.setMode("streaming");
 menus.update([first]);
 const group = menus.element.children[0];
-const indeed = group.children[2].children[0];
+const indeed = group.children[3].children[0];
 indeed.fire("click");
 assert.equal(indeed.getAttribute("aria-pressed"), "true");
 assert.equal(menus.element.children.at(-1).disabled, true);
@@ -48,12 +48,12 @@ let single;
 const one = new ChoiceMenus((value) => { single = value; });
 one.update([first]);
 one.setMode("ready");
-one.element.children[0].children[2].children[1].fire("click");
+one.element.children[0].children[3].children[1].fire("click");
 assert.deepEqual(JSON.parse(JSON.stringify(single)), [{ question: "Which board?", answer: "LinkedIn", kind: "question" }]);
 let action;
 const actions = new ChoiceMenus((value) => { action = value; });
 actions.update([{ question: "Which company?", options: ["Explore Nextcloud", "Explore PROBIS"], kind: "action" }]);
 actions.setMode("ready");
-actions.element.children[0].children[2].children[0].fire("click");
+actions.element.children[0].children[3].children[0].fire("click");
 assert.deepEqual(JSON.parse(JSON.stringify(action)), [{ question: "Which company?", answer: "Explore Nextcloud", kind: "action" }]);
 console.log("Question menu streaming and submission checks passed.");

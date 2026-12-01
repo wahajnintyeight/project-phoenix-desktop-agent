@@ -55,6 +55,8 @@ type target struct {
 	server  Resolved
 	session *sdk.ClientSession
 	tool    string
+	// reopen, for a pooled server, replaces a session the server no longer knows.
+	reopen func(context.Context, *sdk.ClientSession) (*sdk.ClientSession, error)
 }
 
 // Runtime holds MCP sessions open for one model run so discovery and function calls share
@@ -82,6 +84,10 @@ func transport(s Resolved, oauthHandler auth.OAuthHandler) sdk.Transport {
 				CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 			},
 			MaxRetries: -1,
+			// No background GET stream: servers and proxies cut quiet ones, and with no retries
+			// one cut threw away the whole connection. The cost is not hearing "tool list
+			// changed" until the next connect.
+			DisableStandaloneSSE: true,
 		}
 	default:
 		return nil
@@ -227,7 +233,15 @@ func (r *Runtime) Call(ctx context.Context, name string, arguments json.RawMessa
 	// the approval broker's five-minute window; ordinary local calls still return promptly.
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Minute)
 	defer cancel()
-	result, err := t.session.CallTool(ctx, &sdk.CallToolParams{Name: t.tool, Arguments: args})
+	params := &sdk.CallToolParams{Name: t.tool, Arguments: args}
+	result, err := t.session.CallTool(ctx, params)
+	// The server forgot the session (restart, expiry) and refused the request unread, so it is
+	// safe to send it once more on a new one. Other failures may have run, and are not repeated.
+	if errors.Is(err, sdk.ErrSessionMissing) && t.reopen != nil {
+		if session, again := t.reopen(ctx, t.session); again == nil {
+			result, err = session.CallTool(ctx, params)
+		}
+	}
 	if err != nil {
 		return ToolResult{}, scrub(err, t.server)
 	}

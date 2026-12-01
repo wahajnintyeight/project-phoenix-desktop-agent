@@ -2,6 +2,27 @@
 
 Notable Phoenix changes are listed here. Versions use the `vMAJOR.MINOR.PATCH` release tags.
 
+## [0.2.8] - 2026-12-01
+
+### Added
+
+- **Always approve on this site** on the checkpoint card, saved in your settings and removable
+  under Settings → General. Payments and deletions still ask.
+- Attach files in the agent panel: pick, drop or paste them. They are saved to Files under `attachments`.
+- An MIT license.
+- A LinkedIn account-risk warning on the checkpoint card and in the README.
+
+### Changed
+
+- Computer use is off by default for new installs. Existing installs keep their setting.
+
+### Fixed
+
+- Web tool servers no longer drop between messages: Phoenix stops keeping a background stream
+  open to them, redials a dropped one at once, retries a busy one, replaces an expired session,
+  and waits up to 15 seconds (not 4) for a server that has worked before.
+- Turning computer use off now survives a restart.
+
 ## [0.2.7] - 2026-11-30
 
 A safety and honesty release. Please update: two of the agent's browser tools did not work in 0.2.6.

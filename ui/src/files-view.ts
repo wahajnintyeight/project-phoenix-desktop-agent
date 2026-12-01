@@ -5,7 +5,7 @@
 // and turns clicks, keys and drags into `f` messages. Names, notes and addresses come from files
 // and from the agent, so they only ever reach the page through textContent.
 
-import { el } from "./dom";
+import { el, toBase64 } from "./dom";
 import { icon, type IconName } from "./icons";
 import { send } from "./protocol";
 
@@ -111,13 +111,6 @@ function glyph(n: { dir: boolean; mime?: string }): IconName {
 
 function nice(kind: string): string {
   return kind.replace(/-/g, " ");
-}
-
-function toBase64(buf: ArrayBuffer): string {
-  const u = new Uint8Array(buf);
-  let s = "";
-  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
-  return btoa(s);
 }
 
 const baseName = (p: string): string => p.slice(p.lastIndexOf("/") + 1);

@@ -2,6 +2,28 @@ package main
 
 import "testing"
 
+func TestSiteWarning(t *testing.T) {
+	for host, want := range map[string]bool{
+		"linkedin.com": true, "www.LinkedIn.com": true, "linkedin.com:443": true,
+		"notlinkedin.com": false, "linkedin.com.example.net": false, "": false,
+	} {
+		if got := siteWarning(host) != ""; got != want {
+			t.Errorf("%q: got %v", host, got)
+		}
+	}
+}
+
+func TestTrustableSite(t *testing.T) {
+	if got := trustableSite("Example.com", "Submit application"); got != "example.com" {
+		t.Fatal(got)
+	}
+	for _, name := range []string{"Pay now", "Delete account", "Place order", "Remove"} {
+		if got := trustableSite("example.com", name); got != "" {
+			t.Fatalf("%q could be always approved", name)
+		}
+	}
+}
+
 func TestNeedsCheckpoint(t *testing.T) {
 	for _, c := range []struct {
 		in   checkpointTarget

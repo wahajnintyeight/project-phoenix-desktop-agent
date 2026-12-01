@@ -38,7 +38,7 @@ func TestInstructionSectionsKeepBaseStable(t *testing.T) {
 	if base != otherBase || task == "" || otherTask != "" {
 		t.Fatal("stable and task-specific guidance were not separated")
 	}
-	if got := Instructions("Find remote jobs", nil); got != base+"\n\n"+task {
+	if got := Instructions("Find remote jobs", nil); got != base+"\n\n"+Responsibility+"\n\n"+task {
 		t.Fatal("section split changed existing policy")
 	}
 }

@@ -973,6 +973,18 @@
   .chat-input { @apply block max-h-40 min-h-11 w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-base text-fg; font: inherit; line-height: 1.5; }
   .chat-input:focus { outline: none; }
   .composer-bar { @apply flex min-w-0 items-center gap-1 px-1 pb-1; }
+  .attach-btn { @apply grid size-8 shrink-0 place-items-center rounded-full text-fg-muted transition-colors; }
+  .attach-btn:hover { @apply bg-raised text-fg; }
+  ph-attachments { @apply mb-1 flex max-h-32 flex-wrap gap-1.5 overflow-y-auto px-1 pt-1; }
+  ph-attachments[hidden] { display: none; }
+  .attach-chip { @apply flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-line-strong px-2 py-1 text-xs text-fg; }
+  .attach-chip[data-state="error"] { @apply border-danger; }
+  .attach-name { @apply max-w-40 truncate; }
+  .attach-note { @apply max-w-48 truncate text-fg-muted; }
+  .attach-remove { @apply grid size-5 shrink-0 place-items-center rounded text-fg-muted; }
+  .attach-remove:hover { @apply bg-raised text-fg; }
+  .attach-sent { @apply mt-1.5 flex flex-wrap gap-1.5; }
+  ph-chat[data-dropping] .composer { outline: 2px dashed var(--color-accent); outline-offset: 2px; }
   .share-chip { @apply inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3 text-xs text-fg-muted transition-colors; }
   .share-chip:hover { @apply bg-raised text-fg; }
   .share-chip[aria-pressed="true"] { border-color: var(--color-mauve-shadow-600); background: color-mix(in oklab, var(--color-accent) 16%, transparent); @apply text-accent; }

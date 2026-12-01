@@ -210,17 +210,52 @@ func TestMCPServersRoundTripAndValidate(t *testing.T) {
 		t.Fatalf("saved file:\n%s", out)
 	}
 }
-func TestDesktopDefaultRespectsExplicitDisable(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.yaml")
-	cfg, err := Load(path)
-	if err != nil || !cfg.Desktop.Enabled {
-		t.Fatalf("new configuration must enable desktop tools: %+v %v", cfg, err)
+func TestDesktopDefault(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	enabled := func() bool {
+		t.Helper()
+		cfg, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg.Desktop.Enabled
 	}
-	if err := os.WriteFile(path, []byte("desktop:\n  enabled: false\n"), 0o600); err != nil {
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if enabled() {
+		t.Fatal("a new install must start with computer use off")
+	}
+	// The default is written at once, so data created later does not turn it on.
+	if _, err := OpenStore(path); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err = Load(path)
-	if err != nil || cfg.Desktop.Enabled {
-		t.Fatalf("explicit opt-out must survive: %+v %v", cfg, err)
+	write("library.db", "")
+	if enabled() {
+		t.Fatal("the new-install default must persist")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if !enabled() {
+		t.Fatal("an existing install without a config keeps computer use")
+	}
+	write("config.yaml", "browser:\n  dark_mode: true\n")
+	if !enabled() {
+		t.Fatal("an existing config without a desktop section keeps computer use")
+	}
+	store, err := OpenStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Update(func(c *Config) { c.Desktop.Enabled = false }); err != nil {
+		t.Fatal(err)
+	}
+	if enabled() {
+		t.Fatal("turning computer use off must survive a restart")
 	}
 }

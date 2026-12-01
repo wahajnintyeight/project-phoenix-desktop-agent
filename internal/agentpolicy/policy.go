@@ -10,6 +10,9 @@ import (
 //go:embed browser.md
 var browser string
 
+//go:embed responsibility.md
+var Responsibility string
+
 //go:embed job.md
 var job string
 
@@ -19,6 +22,7 @@ var jobTerms = regexp.MustCompile(`(?i)\b(job|jobs|career|careers|vacancy|vacanc
 // a recent job context; the untrusted content of a page never selects a skill by itself.
 func Instructions(message string, previousUserMessages []string) string {
 	base, task := Sections(message, previousUserMessages)
+	base += "\n\n" + Responsibility
 	if task != "" {
 		return base + "\n\n" + task
 	}

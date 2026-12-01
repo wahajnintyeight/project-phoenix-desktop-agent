@@ -182,7 +182,7 @@ func taskBrief(t library.Task) string {
 	if t.Goal {
 		b.WriteString("REPORT: only end when the goal is verified or blocked. Final line: GOAL_DONE: <result and key facts> or GOAL_BLOCKED: <reason>. Do not end with a choices block.\n\n")
 	} else {
-		b.WriteString("REPORT: one line, at most 200 characters: DONE: <result and key facts> or BLOCKED: <reason>. Do not end with a choices block.\n\n")
+		b.WriteString("REPORT: Give the requested results and important limitations with enough detail to assess the work. End with one concise status line: DONE: <result and key facts> or BLOCKED: <reason>. Do not end with a choices block.\n\n")
 	}
 	if t.Extra != "" {
 		b.WriteString("PRIORITY RULES (user constraints):\n" + t.Extra + "\n\n")
