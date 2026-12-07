@@ -7,6 +7,7 @@ import { ChatChoiceVault } from "./chat-choice-vault";
 import type { ChoiceAnswer } from "./choices";
 import { el } from "./dom";
 import { icon, type IconName } from "./icons";
+import { InputHistory } from "./input-history";
 import type { PhMcp } from "./mcp-settings";
 import "./setup-card";
 import { send } from "./protocol";
@@ -122,6 +123,7 @@ export class PhChat extends HTMLElement {
     }
   };
   readonly #chatHistoryList = el("div", "chat-history-list");
+  readonly #sent = new InputHistory();
   #shareOn = false;
   #running = false;
   #commands: SlashCommandDefinition[] = [];
@@ -222,7 +224,7 @@ export class PhChat extends HTMLElement {
     this.#input.maxLength = 20000;
     this.#input.placeholder = "Message Phoenix · / for commands";
     this.#input.setAttribute("aria-label", "Message");
-    this.#input.setAttribute("aria-description", "Enter sends. Shift and Enter add a new line. Type / to browse commands.");
+    this.#input.setAttribute("aria-description", "Enter sends. Shift and Enter add a new line. Up arrow recalls earlier messages. Type / to browse commands.");
     this.#commandMenu.id = "slash-commands";
     this.#commandMenu.setAttribute("role", "listbox");
     this.#commandMenu.setAttribute("aria-label", "Slash commands");
@@ -302,6 +304,8 @@ export class PhChat extends HTMLElement {
       } else if (e.key === "Escape" && !this.#commandMenu.hidden) {
         e.preventDefault();
         this.#hideCommandMenu();
+      } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && this.#commandMenu.hidden && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing) {
+        this.#recall(e, e.key);
       }
     });
     this.#input.addEventListener("input", () => {
@@ -471,6 +475,16 @@ export class PhChat extends HTMLElement {
     }
   }
 
+  #recall(e: KeyboardEvent, key: "ArrowUp" | "ArrowDown"): void {
+    const text = this.#sent.step(key, this.#input.value, this.#input.selectionStart, this.#input.selectionEnd);
+    if (text === null) return;
+    e.preventDefault();
+    this.#input.value = text; // no input event: a recalled "@" or "/" must not open a menu
+    this.#input.setSelectionRange(text.length, text.length);
+    this.#resizeInput();
+    this.#syncSend();
+  }
+
   #submit(): void {
     const typed = this.#input.value.trim();
     const paths = this.#files.paths;
@@ -481,6 +495,7 @@ export class PhChat extends HTMLElement {
     if (!this.#running) this.#setRunning(true);
     send("g", "send", text, this.#shareOn ? "1" : "0");
     this.#files.sent();
+    this.#sent.add(typed);
     this.#input.value = "";
     this.#resizeInput();
     this.#syncSend();
@@ -712,6 +727,8 @@ export class PhChat extends HTMLElement {
         this.#titled = false;
         this.#setTitle("");
         const restored = ev.messages ?? [];
+        // A first run has no history yet: start it from the chat being shown.
+        if (this.#sent.empty) for (const message of restored) if (message.role === "user") this.#sent.add(message.content);
         for (const [at, message] of restored.entries()) {
           if (message.role === "user") {
             if (!this.#titled) {

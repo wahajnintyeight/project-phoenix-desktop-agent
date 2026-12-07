@@ -2,6 +2,12 @@
 
 Notable Phoenix changes are listed here. Versions use the `vMAJOR.MINOR.PATCH` release tags.
 
+## [Unreleased]
+
+### Added
+
+- Message history in the agent panel: press the up arrow at the start of the message box to recall earlier messages, and the down arrow to come back to what you were typing. The last 100 are kept between restarts.
+
 ## [0.2.8] - 2026-12-01
 
 ### Added
