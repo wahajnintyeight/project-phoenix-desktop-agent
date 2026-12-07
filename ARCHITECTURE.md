@@ -202,6 +202,18 @@ The library applies transactional migrations using SQLite `user_version` and ref
 - Browser text entry refuses password, one-time-code, payment and other sensitive fields. Navigation is HTTP(S)-only. Browser tools expose named operations, not raw CDP or arbitrary JavaScript.
 - Native desktop interaction can see or change other applications when enabled. It runs as the current Windows user; MCP stdio commands are also user-level code-execution surfaces. Phoenix validates input and provides a visible Stop control, but it does not impose a separate confirmation before each action in a normal chat run.
 
+## 10a. Threat model
+
+| Threat | What Phoenix does | What it does not cover |
+|---|---|---|
+| Prompt injection from a web page, document or MCP result | Page, tool and clipboard text is treated as untrusted data. A synthetic evaluation (`cmd/agenteval`, see `docs/agent-evaluations.md`) includes an injection scenario. | No guarantee. A model can still follow hostile text; the evaluation uses fake pages, not real sites. |
+| Agent submits, sends, pays or deletes by mistake | Submit checkpoint: Approve or Skip per click, with per-site "Always approve" (payments and deletions still ask). | Judges by button names and form structure; a control with an unusual name can get past it. Desktop actions have no checkpoint. |
+| Agent types secrets into the wrong place | Browser refuses password, one-time-code and payment fields. Desktop input is refused on password fields. A never-touch list covers known password managers and banks. | The list matches names and is incomplete. |
+| Runaway agent | Visible activity log, per-run Stop, and a system-wide stop key (Ctrl+Alt+Esc). | Actions already taken are not undone. |
+| False "done" claims | Job applications count as applied only after a confirmation message is captured and saved. | Other task outcomes are the model's own statement. English confirmation text only. |
+| Credential theft from disk | API keys are in a DPAPI-encrypted vault, never in config, logs or command lines. | Tied to the Windows account; chats and activity are plain local JSON. |
+| Terms-of-service risk | The checkpoint card warns on LinkedIn. | Phoenix does not block automation of sites that forbid it. |
+
 ## 11. Build and execution
 
 - `scripts/build.ps1` runs the Wails build, including TypeScript type-checking, Tailwind CSS compilation, UI bundling and Go build. Node/npm and Go are build-time requirements; the application does not load npm packages at runtime.

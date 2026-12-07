@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "typecheck": "tsc --noEmit -p ui",
+    "test:ui": "node scripts/test-ui.mjs",
     "build:css": "tailwindcss -i ui/app.css -o ui/.cache/app.css --minify"
   },
   "devDependencies": {

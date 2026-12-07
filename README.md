@@ -8,6 +8,16 @@
 ![Go 1.27.3](https://img.shields.io/badge/Go-1.27.3-00ADD8?logo=go&logoColor=white)
 ![Wails v3](https://img.shields.io/badge/Wails-v3-DF5C4C?logo=wails&logoColor=white)
 
+> **Why this project is interesting:** an agent that acts inside a signed-in browser and on the Windows desktop, with safety built into the app rather than the prompt.
+>
+> - **Checkpoint before irreversible clicks** (submit, send, pay, delete), with Approve, Skip and per-site approval.
+> - **Verified outcomes:** a job application counts as applied only when a confirmation is captured; otherwise it is marked unverified.
+> - **Untrusted-content handling:** page text, tool output and clipboard are treated as data, covered by a synthetic prompt-injection evaluation (`cmd/agenteval`).
+> - **Four ways to act:** CLI providers, API providers, MCP servers and Windows UI Automation with vision fallback.
+> - **Honest limits:** see [Safety, and its limits](#safety-and-its-limits) and the [threat model](ARCHITECTURE.md#10a-threat-model).
+>
+> Demo video: not recorded yet.
+
 **A Windows desktop workspace for browsing and getting help from AI models, with an agent designed to work alongside you.**
 
 Phoenix brings a multi-tab browser and AI provider controls into one native desktop app. The agent does the work in front of you, and Phoenix stops it before browser steps that look like they would submit, send, pay or delete.
