@@ -9,6 +9,10 @@ Notable Phoenix changes are listed here. Versions use the `vMAJOR.MINOR.PATCH` r
 - Activity entries for tools now record whether the call succeeded or failed and how long it took. Only the outcome and duration are saved, never arguments or results.
 - Message history in the agent panel: press the up arrow at the start of the message box to recall earlier messages, and the down arrow to come back to what you were typing. The last 100 are kept between restarts.
 
+### Fixed
+
+- The checkpoint now checks the step again after you approve it. If the page changed the button or its filled-in values while you were deciding, the click is refused, so an approval only covers what the card showed.
+
 ## [0.2.8] - 2026-12-01
 
 ### Added

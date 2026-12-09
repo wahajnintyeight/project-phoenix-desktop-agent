@@ -257,17 +257,37 @@ func neverTouchCall(ctx context.Context, call browser.Call) bool {
 	return err == nil && desktop.BlockedHost(state.Host)
 }
 
+// checkpointLookup is how a call is judged; tests replace it.
+var checkpointLookup = checkpointFor
+
 // passCheckpoint waits for the user's answer. With no way to ask, the answer is no.
 func passCheckpoint(ctx context.Context, run *browserRun, call browser.Call) bool {
-	summary, site, needed := checkpointFor(ctx, call)
+	summary, site, needed := checkpointLookup(ctx, call)
 	if !needed {
 		return true
 	}
-	allowed := !submitCheckpointOn() || siteTrusted(site) || askCheckpoint(ctx, run, summary, site)
+	asked := submitCheckpointOn() && !siteTrusted(site)
+	allowed := !asked || askCheckpoint(ctx, run, summary, site)
+	// The user may take minutes to answer, and the page can change meanwhile. Judge the call
+	// again: if it would now do something other than what was approved, the approval does not
+	// cover it.
+	if allowed && asked && !approvalStillCovers(summary, func() (string, bool) {
+		again, _, stillNeeded := checkpointLookup(ctx, call)
+		return again, stillNeeded
+	}) {
+		return false
+	}
 	if allowed {
 		noteSubmit(checkpointTab(call))
 	}
 	return allowed
+}
+
+// approvalStillCovers reports whether the step about to run is the one that was approved. A
+// step that is no longer risky is fine; a risky one must read exactly as it did on the card.
+func approvalStillCovers(approved string, current func() (string, bool)) bool {
+	now, stillNeeded := current()
+	return !stillNeeded || now == approved
 }
 
 func checkpointTab(call browser.Call) int {
