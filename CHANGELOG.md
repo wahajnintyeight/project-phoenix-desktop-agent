@@ -6,6 +6,7 @@ Notable Phoenix changes are listed here. Versions use the `vMAJOR.MINOR.PATCH` r
 
 ### Added
 
+- Activity entries for tools now record whether the call succeeded or failed and how long it took. Only the outcome and duration are saved, never arguments or results.
 - Message history in the agent panel: press the up arrow at the start of the message box to recall earlier messages, and the down arrow to come back to what you were typing. The last 100 are kept between restarts.
 
 ## [0.2.8] - 2026-12-01

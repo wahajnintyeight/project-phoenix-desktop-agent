@@ -516,6 +516,9 @@ func startChatRun(ctx context.Context, cancel context.CancelFunc, id provider.ID
 		}
 		var res provider.Result
 		var err error
+		// Tool calls in flight, so a result can be recorded against the call it answers.
+		var inflightMu sync.Mutex
+		inflight := map[string]inflightTool{}
 		handleEvent := func(ev provider.Event) {
 			switch ev.Kind {
 			case provider.EvToolUse:
@@ -526,6 +529,11 @@ func startChatRun(ctx context.Context, cancel context.CancelFunc, id provider.ID
 					activityName = "mcp__" + server + "__" + tool
 				}
 				summary := safeToolSummary(activityName)
+				if ev.ToolID != "" {
+					inflightMu.Lock()
+					inflight[ev.ToolID] = inflightTool{summary: summary, started: time.Now()}
+					inflightMu.Unlock()
+				}
 				if !goalRun {
 					flush()
 				}
@@ -539,8 +547,17 @@ func startChatRun(ctx context.Context, cancel context.CancelFunc, id provider.ID
 			case provider.EvToolResult:
 				output := chatToolResultDetails(ev)
 				failed := chatToolResultFailed(ev)
+				var call inflightTool
+				var tracked bool
+				inflightMu.Lock()
+				call, tracked = inflight[ev.ToolID]
+				delete(inflight, ev.ToolID)
+				inflightMu.Unlock()
 				runLater(func() {
 					if gen == chat.gen {
+						if tracked {
+							finishToolActivity(call.summary, failed, time.Since(call.started).Milliseconds())
+						}
 						postChat(
 							chatEvent{K: "tool-result", ToolID: clippedUTF8(ev.ToolID, 128), Output: output, ToolError: failed},
 							chatEvent{K: "processing", Text: "Reviewing the results…"},
