@@ -30,4 +30,5 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       # The Go tests embed the built UI, so build it first.
       - run: npm run build:css
+      - run: go run ./tools/buildui
       - run: go test ./cmd/phoenix ./internal/...
