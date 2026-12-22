@@ -339,6 +339,9 @@ func (p OpenAICompat) finishRun(start time.Time, text string, usage Usage, isErr
 	return Result{Text: text, Usage: usage, IsError: isError, DurationMS: time.Since(start).Milliseconds()}
 }
 
+// AddRound tracks totals only when every round reports the corresponding field.
+func (a Usage) AddRound(b Usage) Usage { return addUsage(a, b) }
+
 func addUsage(a, b Usage) Usage {
 	// A total is reported only when every provider round reported that field.
 	if a.rounds == 0 {

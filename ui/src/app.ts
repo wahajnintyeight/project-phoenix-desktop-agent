@@ -17,6 +17,7 @@ import "./files-view";
 // Keep the bare import: chat registers the <ph-chat> custom element as a side effect.
 import "./chat";
 import type { PhChat } from "./chat";
+import "./run-status";
 import "./activity";
 import "./notifications";
 import "./tasks";
@@ -24,12 +25,14 @@ import "./context-meter";
 import "./quick-actions";
 import { initPanelResize } from "./panel-resize";
 import { initAgentDrawer } from "./agent-drawer";
+import { initHome } from "./home";
 import { initVoiceSettings, syncVoiceMode } from "./voice";
 import "./keybindings";
 
 initPanelResize();
 initAgentDrawer();
 initVoiceSettings();
+initHome();
 
 document.addEventListener("contextmenu", (event) => {
   const target = event.target;
@@ -137,16 +140,6 @@ omnibox?.addEventListener("keydown", (e) => {
   omnibox.blur(); // lets Go's canonical URL replace what was typed
 }, { passive: true });
 omnibox?.addEventListener("focus", () => omnibox.select(), { passive: true });
-
-// The start page's search box does what the address bar does.
-const homeSearch = $("home-search") as HTMLInputElement | null;
-homeSearch?.addEventListener("keydown", (e) => {
-  if (e.key !== "Enter") return;
-  const v = homeSearch.value.trim();
-  if (!v) return;
-  send("n", v);
-  homeSearch.value = "";
-}, { passive: true });
 
 // Settings sections: purely local, no round trip to Go.
 const settings = document.querySelector<HTMLElement>(".settings");

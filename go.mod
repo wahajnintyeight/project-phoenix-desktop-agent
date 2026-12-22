@@ -4,6 +4,7 @@ go 1.27.3
 
 require (
 	github.com/auuunya/go-element v1.0.1
+	github.com/coder/websocket v1.8.14
 	github.com/evanw/esbuild v0.28.2
 	github.com/giraffesyo/pdf v0.9.0
 	github.com/go-ole/go-ole v1.3.0
@@ -22,7 +23,6 @@ replace github.com/wailsapp/go-webview2 => ./third_party/go-webview2
 
 require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
-	github.com/coder/websocket v1.8.14 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/godbus/dbus/v5 v5.2.2 // indirect

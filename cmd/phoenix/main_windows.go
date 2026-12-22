@@ -101,7 +101,9 @@ func main() {
 		Assets:      application.AssetOptions{Handler: application.BundledAssetFileServer(ui.Assets())},
 		// The UI talks to Go with plain strings (see ui/src/protocol.ts), not bound methods.
 		RawMessageHandler: func(_ application.Window, message string, _ *application.OriginInfo) {
-			runLater(func() { onMessage(message) })
+			if !routeLiveMessage(message) {
+				runLater(func() { onMessage(message) })
+			}
 		},
 		Windows: application.WindowsOptions{
 			AdditionalBrowserArgs: uiArgs,
@@ -119,6 +121,7 @@ func main() {
 		logf("update manager: %v", err)
 	}
 	app.OnShutdown(func() {
+		shutdownLive()
 		flushAgentDataWrites()
 		if hub != nil {
 			hub.Close()
@@ -177,6 +180,8 @@ func main() {
 func setupTray() {
 	menu := app.NewMenu()
 	menu.Add("Show Phoenix").OnClick(func(*application.Context) { runLater(showWindow) })
+	menu.Add("Live control").OnClick(func(*application.Context) { runLater(openLivePanel) })
+	menu.Add("Stop live control").OnClick(func(*application.Context) { go stopLive() })
 	menu.AddSeparator()
 	menu.Add("Quit Phoenix").OnClick(func(*application.Context) {
 		quitting = true
@@ -365,7 +370,11 @@ func uiReady() {
 }
 
 func handleAction(action, id string) {
-	logf("action %s %q", action, id)
+	if action == "menu.live" {
+		logf("action %s", action) // its argument is the user's words, which are never logged
+	} else {
+		logf("action %s %q", action, id)
+	}
 	switch action {
 	case "tab.new":
 		runLater(newTab)
@@ -396,6 +405,8 @@ func handleAction(action, id string) {
 		runLater(openFiles)
 	case "menu.tasks":
 		runLater(openTasks)
+	case "menu.live":
+		runLater(func() { openLivePanelWith(id) })
 	case "menu.browser":
 		runLater(showBrowser)
 	case "update.check":

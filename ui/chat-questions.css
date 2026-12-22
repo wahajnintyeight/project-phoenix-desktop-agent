@@ -25,3 +25,12 @@
 .chat-choice-vault[data-collapsed="true"] .chat-choice-toggle { position: static; display: inline-flex; width: auto; height: 36px; gap: 6px; padding: 0 14px; border: 1px solid var(--color-line-strong); background: var(--color-overlay); color: var(--color-fg); font-size: 13px; }
 .workspace[data-agent-mode="drawer"][data-drawer-collapsed="true"] .chat-choice-vault { position: absolute; z-index: 30; right: 0; bottom: 100%; left: 0; }
 .workspace[data-agent-mode="drawer"][data-drawer-collapsed="true"] .chat-choice-vault .chat-question-menus { box-shadow: 0 12px 32px #0006; }
+/* Suggested next steps are optional: chips that send on click. The message box below is the
+   place to type something else, so they carry no input or button of their own. */
+.chat-question-menus:has([data-kind="action"]):not(:has([data-kind="question"])) :is(.chat-question-input, .chat-question-voice, .chat-question-submit) { display: none; }
+.chat-choice-vault:has([data-kind="action"]):not(:has([data-kind="question"])) .chat-question-menus { max-height: none; padding: 0 36px 0 0; border: 0; border-radius: 0; background: none; }
+.chat-choice-vault:has([data-kind="action"]):not(:has([data-kind="question"])) .chat-question-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.chat-choice-vault:has([data-kind="action"]):not(:has([data-kind="question"])) .chat-question-option { min-height: 32px; padding-block: 5px; border-radius: 16px; background: transparent; font-size: 13px; font-weight: 500; }
+.chat-choice-vault:has([data-kind="action"]):not(:has([data-kind="question"])) .chat-question-option:hover { background: var(--color-raised); }
+.chat-choice-vault:has([data-kind="action"]):not(:has([data-kind="question"])) .chat-choice-toggle { display: none; }
+.chat-choice-vault:has([data-kind="action"]):not(:has([data-kind="question"])) .chat-choice-dismiss { top: 0; right: 0; }

@@ -3,6 +3,7 @@ package provider
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -331,7 +332,7 @@ func (p OpenAICompat) buildRequest(s Settings, req Request) chatRequest {
 			cr.Messages = append(cr.Messages, chatMessage{Role: m.Role, Content: m.Content})
 		}
 	}
-	cr.Messages = append(cr.Messages, chatMessage{Role: "user", Content: req.Prompt})
+	cr.Messages = append(cr.Messages, chatMessage{Role: "user", Content: userContent(req)})
 	for _, tool := range req.Tools {
 		cr.Tools = append(cr.Tools, apiTool{Type: "function", Function: apiFunction{
 			Name: tool.Name, Description: tool.Description, Parameters: tool.Parameters,
@@ -349,6 +350,18 @@ func (p OpenAICompat) buildRequest(s Settings, req Request) chatRequest {
 		}
 	}
 	return cr
+}
+
+// userContent is the prompt, followed by any pictures as data URLs.
+func userContent(req Request) any {
+	if len(req.Images) == 0 {
+		return req.Prompt
+	}
+	parts := []messagePart{{Type: "text", Text: req.Prompt}}
+	for _, img := range req.Images {
+		parts = append(parts, messagePart{Type: "image_url", ImageURL: &imageURL{URL: "data:" + img.MIMEType + ";base64," + base64.StdEncoding.EncodeToString(img.Data)}})
+	}
+	return parts
 }
 
 // httpError turns an error response into one readable sentence. Providers return

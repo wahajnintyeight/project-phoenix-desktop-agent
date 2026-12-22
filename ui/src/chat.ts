@@ -6,7 +6,8 @@ import { StepGroup, prettyToolText, stepTitle } from "./chat-steps";
 import { ChatChoiceVault } from "./chat-choice-vault";
 import type { ChoiceAnswer } from "./choices";
 import { el } from "./dom";
-import { icon, type IconName } from "./icons";
+import { icon } from "./icons";
+import { fillEmptyChat } from "./chat-empty";
 import { InputHistory } from "./input-history";
 import type { PhMcp } from "./mcp-settings";
 import "./setup-card";
@@ -60,7 +61,7 @@ interface ChatTranscriptMessage {
   choicesDismissed?: boolean;
 }
 
-interface SavedChatSummary {
+export interface SavedChatSummary {
   id: string;
   title: string;
   updatedAt: string;
@@ -79,12 +80,6 @@ interface ToolCardState {
   output: HTMLPreElement;
   outputSection: HTMLElement;
 }
-
-const IDEAS: readonly [string, IconName][] = [
-  ["Summarise this page", "page"],
-  ["What are the key points here?", "list"],
-  ["Draft a short reply to this", "pen"],
-];
 
 export class PhChat extends HTMLElement {
   readonly #logWrap = el("div", "chat-log-wrap");
@@ -196,28 +191,13 @@ export class PhChat extends HTMLElement {
     this.#compactStatus.append(wave, this.#compactStatusText);
 
     // The empty state teaches the one non-obvious feature: sharing the open tab.
-    const ideas = el("div", "chat-ideas");
-    for (const [text, glyph] of IDEAS) {
-      const b = el("button", "chat-idea");
-      b.type = "button";
-      const mark = el("span", "chat-idea-mark");
-      mark.append(icon(glyph, 16));
-      b.append(mark, el("span", "chat-idea-text", text), icon("chevronRight", 14));
-      b.addEventListener("click", () => {
-        this.#setShare(true);
-        this.#input.value = text;
-        this.#resizeInput();
-        this.#syncSend();
-        this.#input.focus();
-      }, { passive: true });
-      ideas.append(b);
-    }
-    this.#empty.append(
-      el("h2", undefined, "What can we work on?"),
-      el("p", undefined, "Give Phoenix a task. It reads the page, clicks and types for you, and shows every step."),
-      document.createElement("ph-setup-card"), // replaces the rest until a model is connected
-      ideas,
-    );
+    fillEmptyChat(this.#empty, (text) => {
+      this.#setShare(true);
+      this.#input.value = text;
+      this.#resizeInput();
+      this.#syncSend();
+      this.#input.focus();
+    });
     this.#log.append(this.#empty);
 
     this.#input.rows = 1;
@@ -350,7 +330,31 @@ export class PhChat extends HTMLElement {
   set events(list: ChatEvent[]) {
     const follow = !this.#log.clientHeight || this.#log.scrollHeight - this.#log.scrollTop - this.#log.clientHeight < 120 || list.some((ev) => ev.k === "restore" || ev.k === "user");
     for (const ev of list) this.#apply(ev);
+    document.dispatchEvent(new CustomEvent("chatevents", { detail: list })); // the run's progress
     if (list.length && follow) this.scrollToLatest();
+  }
+
+  /** Starts a task from outside the panel, in a conversation of its own. If the agent is busy
+   *  the task joins the queue instead. */
+  ask(text: string): void {
+    this.#reveal();
+    if (!this.#running) {
+      if (this.#empty.hidden) send("g", "new");
+      this.#setRunning(true);
+    }
+    send("g", "send", text, "0");
+    this.#sent.add(text);
+  }
+
+  /** Shows a saved conversation. */
+  open(id: string): void {
+    this.#reveal();
+    if (!this.#running && id !== this.#currentChat) send("g", "restore", id);
+  }
+
+  #reveal(): void {
+    document.querySelector<HTMLElement>('[data-pane-btn="chat"]')?.click();
+    if (document.querySelector<HTMLElement>("#workspace")?.dataset["drawerCollapsed"] === "true") document.querySelector<HTMLElement>("#agent-collapse")?.click();
   }
 
   scrollToLatest(): void {
@@ -382,6 +386,7 @@ export class PhChat extends HTMLElement {
     const list = Array.isArray(value) ? value : value.items;
     this.#currentChat = Array.isArray(value) ? "" : value.current;
     this.#chatItems = list;
+    document.dispatchEvent(new CustomEvent("chatlist", { detail: list })); // the start page offers the latest
     this.#chatHistoryList.replaceChildren();
     if (!list.length) {
       this.#chatHistoryList.append(el("p", "chat-history-empty", "Sessions you start will be saved here, so you can come back to them."));
@@ -811,6 +816,7 @@ export class PhChat extends HTMLElement {
         // text that follows gets a fresh one below the tool line.
         if (this.#current?.empty) this.#current.box.remove();
         else this.#current?.flush();
+        if (this.#current) delete this.#current.box.dataset["streaming"]; // text above a step is finished
         this.#current?.setChoiceMode("inactive");
         this.#current = null;
         if (!ev.toolId) {

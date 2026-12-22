@@ -61,6 +61,9 @@ func TestCLIProvidersUsePhoenixMCPRuntime(t *testing.T) {
 	sdk.AddTool(server, &sdk.Tool{Name: "echo", Description: "echo the value"}, func(_ context.Context, _ *sdk.CallToolRequest, in input) (*sdk.CallToolResult, any, error) {
 		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: in.Value}}}, nil, nil
 	})
+	sdk.AddTool(server, &sdk.Tool{Name: "unrelated"}, func(context.Context, *sdk.CallToolRequest, input) (*sdk.CallToolResult, any, error) {
+		return nil, nil, fmt.Errorf("unrelated tool should have been filtered")
+	})
 	handler := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil)
 	upstream := httptest.NewServer(handler)
 	defer upstream.Close()
@@ -70,6 +73,12 @@ func TestCLIProvidersUsePhoenixMCPRuntime(t *testing.T) {
 			h.providers[id] = &toolProbe{fake: fake{id: id}}
 			approved := 0
 			request := provider.Request{MCPServers: []mcp.Resolved{{Server: mcp.Server{Name: "fixture", Transport: mcp.HTTP, URL: upstream.URL, Enabled: true}, RequireApproval: true}}, ApproveTool: func(context.Context, provider.ToolCall) error { approved++; return nil }}
+			request.ToolPolicy = func(server, name string) (bool, bool) { return name == "echo", false }
+			request.OfferedTools = func(tools []provider.Tool) {
+				if len(tools) != 1 || tools[0].MCPName != "echo" || !tools[0].RequiresApproval {
+					t.Fatalf("unexpected definitions: %+v", tools)
+				}
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			result, err := h.Run(ctx, id, request, func(provider.Event) {})

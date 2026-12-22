@@ -23,10 +23,11 @@ const tasksViewID = "tasks"
 
 // taskRun is the task the agent is working on right now ("" id when none).
 var taskRun struct {
-	id      string
-	name    string
-	goal    bool
-	started time.Time
+	id       string
+	name     string
+	goal     bool
+	recovery string
+	started  time.Time
 }
 
 type taskView struct {
@@ -130,7 +131,6 @@ func handleTaskOp(f []string) {
 		pushTasks()
 		taskResult(true, "Saved.")
 		if arg(3) == "1" {
-			clearInterruptedTask(saved.ID)
 			runTask(saved)
 		}
 	case "duplicate":
@@ -156,9 +156,6 @@ func handleTaskOp(f []string) {
 		pushTasks()
 	case "run":
 		if t, ok := lib.Task(arg(2)); ok {
-			if taskRun.id != t.ID && !queuedTask(t.ID) {
-				clearInterruptedTask(t.ID)
-			}
 			runTask(t)
 		}
 	}
@@ -171,7 +168,7 @@ func handleTaskOp(f []string) {
 func taskBrief(t library.Task) string {
 	var b strings.Builder
 	if t.Goal {
-		b.WriteString("GOAL RUN: \"" + t.Name + "\". Keep working across turns until the requested outcome below is verified complete or a genuine blocker prevents safe progress. On every turn, inspect the current state, identify the remaining concrete actions, do the next useful action with available tools, and verify its result. Do not stop after partial progress or merely because you exhausted a procedure: completing the steps is not the same as achieving the goal. For search or hunt goals, finding no eligible result is not success unless the user explicitly asked only for an exhaustive search report. Continue with any remaining useful sources or actions; if none remain, finish as blocked and explain that no eligible result was found. Do not ask about each candidate when a safe next action is clear. If a decision or missing user input prevents further progress, finish with a final line beginning exactly GOAL_BLOCKED: and explain what is needed. Only when the requested outcome is verified, finish with a final line beginning exactly GOAL_DONE:. Never claim completion without evidence.\n")
+		b.WriteString("GOAL RUN: \"" + t.Name + "\". Keep working across turns until the requested outcome below is verified complete or a genuine blocker prevents safe progress. On every turn, inspect the current state, identify the remaining concrete actions, do the next useful action with available tools, and verify its result. Do not stop after partial progress or merely because you exhausted a procedure: completing the steps is not the same as achieving the goal. For search or hunt goals, finding no eligible result is not success unless the user explicitly asked only for an exhaustive search report. Continue with any remaining useful sources or actions; if none remain, finish as blocked for missing access or use GOAL_EXHAUSTED: when all useful sources returned no eligible result. Do not ask about each candidate when a safe next action is clear. If a decision or missing user input prevents further progress, finish with a final line beginning exactly GOAL_BLOCKED: and explain what is needed. Only when the requested outcome is verified, finish with a final line beginning exactly GOAL_DONE:. Never claim completion without evidence.\n")
 	} else {
 		b.WriteString("AUTOMATION: \"" + t.Name + "\". Work autonomously with available tools and user context; do not ask questions or offer options. Stop only at a real blocker; do not guess.\n")
 	}
@@ -180,7 +177,8 @@ func taskBrief(t library.Task) string {
 		b.WriteString("Last run (" + time.Unix(t.LastRun, 0).Format("2 Jan 15:04") + "): " + t.LastStatus + ": " + t.LastResult + "\nSkip anything that report shows is already done.\n")
 	}
 	if t.Goal {
-		b.WriteString("REPORT: only end when the goal is verified or blocked. Final line: GOAL_DONE: <result and key facts> or GOAL_BLOCKED: <reason>. Do not end with a choices block.\n\n")
+		b.WriteString(goalGuidance)
+		b.WriteString("REPORT: only end when the goal is verified, exhausted or blocked. Final line: GOAL_DONE: <result and key facts>, GOAL_EXHAUSTED: <reason> or GOAL_BLOCKED: <reason>. Do not end with a choices block.\n\n")
 	} else {
 		b.WriteString("REPORT: Give the requested results and important limitations with enough detail to assess the work. End with one concise status line: DONE: <result and key facts> or BLOCKED: <reason>. Do not end with a choices block.\n\n")
 	}
@@ -221,11 +219,19 @@ func queuedTask(id string) bool {
 
 // beginTask opens a fresh session for the run and sends the brief.
 func beginTask(t library.Task, display, text string) {
+	taskRun.recovery = ""
+	prior := interruptedTaskChat(t.ID)
+	if old := findSavedChat(prior); old != nil && old.Pending != nil && t.Goal && old.Pending.Request == strings.TrimSpace(text) {
+		taskRun.recovery = resumeGoal(old)
+	}
 	chatQueue.carry = ""
 	startNewSession()
 	taskRun.id, taskRun.name, taskRun.goal, taskRun.started = t.ID, t.Name, t.Goal, time.Now()
 	pushTasks()
 	sendTurn(display, text, false)
+	if chat.busy && prior != "" {
+		clearPendingChatRun(prior)
+	}
 	if !chat.busy { // the turn was refused before it started
 		finishTask("failed", "The agent could not start.", 0)
 	}
@@ -268,7 +274,10 @@ func goalOutcome(answer string) (status, report string, complete bool) {
 		upper := strings.ToUpper(line)
 		switch {
 		case strings.HasPrefix(upper, "GOAL_DONE:"):
-			return "ok", strings.TrimSpace(line[len("GOAL_DONE:"):]), true
+			report := strings.TrimSpace(line[len("GOAL_DONE:"):])
+			return "ok", report, report != ""
+		case strings.HasPrefix(upper, "GOAL_EXHAUSTED:"):
+			return "exhausted", strings.TrimSpace(line[len("GOAL_EXHAUSTED:"):]), true
 		case strings.HasPrefix(upper, "GOAL_BLOCKED:"):
 			return "blocked", strings.TrimSpace(line[len("GOAL_BLOCKED:"):]), true
 		}
@@ -294,7 +303,7 @@ func finishTask(status, report string, ms int64) {
 	title := "Task finished"
 	if status == "failed" {
 		title = "Task failed"
-	} else if status == "blocked" {
+	} else if status == "blocked" || status == "exhausted" {
 		title = "Task needs attention"
 	} else if status == "unverified" {
 		title = "Check task result"

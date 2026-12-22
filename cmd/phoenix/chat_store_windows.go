@@ -54,6 +54,7 @@ type chatDisplayMessage struct {
 }
 
 type savedChat struct {
+	Goal      *goalProgress           `json:"goal,omitempty"`
 	ID        string                  `json:"id"`
 	Title     string                  `json:"title"`
 	CreatedAt time.Time               `json:"createdAt"`
@@ -635,6 +636,9 @@ func activateSavedChat(c *savedChat) {
 	postChat(chatEvent{K: "restore", Messages: display})
 	if c.Pending != nil {
 		note := "This run was interrupted. Its last action may have completed."
+		if c.Goal != nil && c.Goal.Summary != "" && c.Pending.TaskID != "" {
+			note += " Last progress report (unverified): " + c.Goal.Summary
+		}
 		if c.Pending.LastTool != "" {
 			note += " Last tool: " + c.Pending.LastTool + "."
 		}

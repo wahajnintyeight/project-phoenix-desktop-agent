@@ -1,7 +1,7 @@
 // buildui bundles the TypeScript in ./ui with esbuild, takes the CSS that Tailwind compiled
-// (ui/.cache/app.css; scripts/build.ps1 runs Tailwind first) and writes a single
-// self-contained index.html (inline script and style, CSP hashes computed) to
-// internal/ui/dist/index.html, which the Go host embeds.
+// (ui/.cache/app.css; scripts/build.ps1 runs Tailwind first) and writes a
+// self-contained document for each window (inline script and style, CSP hashes computed) to
+// internal/ui/dist, which the Go host embeds.
 package main
 
 import (
@@ -50,8 +50,26 @@ func hash(s string) string {
 }
 
 func run() error {
+	// Tailwind already produced minified plain CSS; it is inlined as it is.
+	cssBytes, err := os.ReadFile(filepath.Join("ui", ".cache", "app.css"))
+	if err != nil {
+		return fmt.Errorf("compiled CSS not found (%v); run scripts/build.ps1, or `npm run build:css` first", err)
+	}
+	// Each window is one self-contained document.
+	for _, p := range []struct{ entry, template, out string }{
+		{"ui/src/app.ts", "ui/index.html", "index.html"},
+		{"ui/src/live.ts", "ui/live.html", "live.html"},
+	} {
+		if err := page(p.entry, p.template, p.out, string(cssBytes)); err != nil {
+			return fmt.Errorf("%s: %w", p.out, err)
+		}
+	}
+	return nil
+}
+
+func page(entry, template, out, css string) error {
 	js, err := bundle(api.BuildOptions{
-		EntryPoints: []string{"ui/src/app.ts"},
+		EntryPoints: []string{entry},
 		Format:      api.FormatIIFE,
 		Target:      api.ES2022,
 		Outfile:     "app.js",
@@ -59,13 +77,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	// Tailwind already produced minified plain CSS; it is inlined as it is.
-	cssBytes, err := os.ReadFile(filepath.Join("ui", ".cache", "app.css"))
-	if err != nil {
-		return fmt.Errorf("compiled CSS not found (%v); run scripts/build.ps1, or `npm run build:css` first", err)
-	}
-	css := string(cssBytes)
-	tpl, err := os.ReadFile("ui/index.html")
+	tpl, err := os.ReadFile(template)
 	if err != nil {
 		return err
 	}
@@ -79,7 +91,7 @@ func run() error {
 	html = strings.ReplaceAll(html, "{{CSS}}", css)
 	html = strings.ReplaceAll(html, "{{JS}}", js)
 
-	dst := filepath.Join("internal", "ui", "dist", "index.html")
+	dst := filepath.Join("internal", "ui", "dist", out)
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}

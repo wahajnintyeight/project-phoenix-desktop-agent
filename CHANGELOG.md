@@ -4,13 +4,28 @@ Notable Phoenix changes are listed here. Versions use the `vMAJOR.MINOR.PATCH` r
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Added
 
+- **Live control:** Phoenix watches a display or window and operates it while you steer. It has a Guide mode, an on-screen pointer and annotations, takeover when you use the mouse or keyboard, Esc twice to stop, and approval before consequential steps. See [docs/live.md](docs/live.md).
+- **Run progress** pinned above the conversation: the current step, step count and elapsed time, every step when opened, and a Review button while the agent waits for your approval.
+- **Start page** built around one task box, with a choice of browser and files, your computer, or a web search, and your last three chats to continue.
+- Live control in the left rail, in Settings and as a shortcut you can set.
 - Activity entries for tools now record whether the call succeeded or failed and how long it took. Only the outcome and duration are saved, never arguments or results.
 - Message history in the agent panel: press the up arrow at the start of the message box to recall earlier messages, and the down arrow to come back to what you were typing. The last 100 are kept between restarts.
 
+### Changed
+
+- Steps are described in plain words instead of tool names.
+- Suggested next steps are small chips instead of a card that covered the answer.
+- The left rail has labels, tabs are wider, and Quick actions show only beside a web page.
+- Live control no longer preselects your whole screen; you choose what to share.
+
 ### Fixed
 
+- Opening or navigating a page now waits up to 8 seconds for it to load, so the agent's first read is no longer of a blank page.
+- The typing caret no longer stays behind on text above a finished step.
 - The checkpoint now checks the step again after you approve it. If the page changed the button or its filled-in values while you were deciding, the click is refused, so an approval only covers what the card showed.
 
 ## [0.2.8] - 2026-12-01

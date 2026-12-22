@@ -122,6 +122,9 @@ func fail(err error) *sdk.CallToolResult {
 
 // ask returns a refusal result when the user says no (or cannot be asked).
 func (d *Server) ask(ctx context.Context, class Class, tool, app, summary string) *sdk.CallToolResult {
+	if class == Act && InputOwner() != "" {
+		return fail(ErrInputBusy)
+	}
 	ok, err := d.approver.Approve(ctx, Request{Class: class, Tool: tool, App: app, Summary: summary})
 	if err != nil || !ok {
 		return fail(errors.New("The user did not allow this. Do not try it again; say what you wanted to do and ask them."))

@@ -37,7 +37,7 @@ func TestTrimHistoryKeepsShortConversations(t *testing.T) {
 func TestGoalLoopContinuesAfterEmptySearch(t *testing.T) {
 	for _, final := range []string{
 		"GOAL_BLOCKED: No additional useful sources are available.",
-		"GOAL_DONE: Found and verified a suitable role at Acme.",
+		"GOAL_DONE: Found and verified a suitable role at Acme. https://example.org/job",
 	} {
 		calls, continuations := 0, 0
 		result, err := runGoalLoop(context.Background(), nil, "Search for a suitable role", func(_ context.Context, history []provider.Message, prompt string, emit func(provider.Event)) (provider.Result, error) {
@@ -55,7 +55,8 @@ func TestGoalLoopContinuesAfterEmptySearch(t *testing.T) {
 			}
 			if strings.HasPrefix(final, "GOAL_DONE") {
 				emit(provider.Event{Kind: provider.EvToolUse, ToolName: "jobs_search"})
-				emit(provider.Event{Kind: provider.EvToolResult, Text: "Verified matching role at Acme."})
+				emit(provider.Event{Kind: provider.EvToolResult, Text: "Verified matching role at Acme. https://example.org/job"})
+				return provider.Result{Text: `FINDING: {"state":"actionable","source":"https://example.org/job","reason":"matches","evidence":"role at Acme"}` + "\n" + final}, nil
 			}
 			return provider.Result{Text: final}, nil
 		}, nil, func() { continuations++ })

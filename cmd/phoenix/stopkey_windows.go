@@ -65,6 +65,7 @@ func startStopKey() {
 				return
 			}
 			if msg.message == wmHotKey {
+				stopLive() // first, and not through the UI thread
 				runLater(func() { handleChatOp([]string{"g", "stop"}) })
 			}
 		}

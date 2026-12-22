@@ -21,6 +21,7 @@ const created = [];
 const modules = {
   "./dom": { el: (tag, cls, text) => { const element = new Element(tag, cls, text); created.push(element); return element; } },
   "./icons": { icon: () => new Element() },
+  "./chat-empty": { fillEmptyChat() {} },
   "./protocol": { send: (...args) => sent.push(args) },
   "./chat-message": { Msg: class { constructor() { this.box = new Element(); this.meta = new Element(); } set() {} } },
   "./chat-choice-vault": { ChatChoiceVault: class { show() {} } },
@@ -29,7 +30,7 @@ const modules = {
   "./input-history": { InputHistory: class { get empty() { return true; } add() {} recall() { return null; } reset() {} } },
   "./attachments": { PhAttachments: class extends Element { button = new Element(); paths = []; busy = false; sent() {} } },
 };
-const sandbox = { exports: {}, require: (name) => modules[name] ?? {}, HTMLElement: Element, ResizeObserver: class {}, document: {}, customElements: { define() {} }, requestAnimationFrame: () => 1 };
+const sandbox = { exports: {}, require: (name) => modules[name] ?? {}, HTMLElement: Element, ResizeObserver: class {}, document: { dispatchEvent() {} }, CustomEvent: class {}, customElements: { define() {} }, requestAnimationFrame: () => 1 };
 const source = await readFile(new URL("./chat.ts", import.meta.url), "utf8");
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, sandbox);
 const chat = new sandbox.exports.PhChat();
