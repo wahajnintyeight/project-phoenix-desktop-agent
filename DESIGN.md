@@ -45,15 +45,21 @@ Scale, about 1.15 per step: 12 / 13 / 14 / 16 / 19 / 22 px (`text-xs` to `text-2
 
 ## Components
 
+- **Start page.** One question, one composer. Its modes say where the work happens: "Browser and files", "My computer" (opens Live control with the task filled in, never started) and "Web search". Below it: starter chips, the last three chats, visited sites. No second search box or competing heading.
+- **Run progress.** `<ph-run-status>` is pinned above the conversation: current step, step count, elapsed time, and a list of every step when opened. While the agent waits for approval it shows a **Review** button that moves to the card. Hidden for replies that used no tools.
+- **Step wording.** Steps say what is happening ("Opening example.com", "Typing"), never a tool id. Wording lives in `ui/src/tool-words.ts`; a test fails when a browser or desktop tool has none.
+- **Follow-ups.** Suggested next steps are small chips above the message box. The full question card is only for questions the agent needs answered.
+- **Left rail.** Every icon has a visible label. Live control is a rail item.
+- **Sharing.** Nothing is preselected in Live control; the user picks the window or screen.
 - **Buttons.** Pills. Primary (deep mauve fill, light text, one per view), default (raised), quiet (text only). Small variant for dense rows. Same height as the inputs beside them.
 - **Status.** A filled dot means state (ready, busy, error). A hollow ring means "not set up yet". The agent pill in the title bar shows idle or running and turns into a Stop control while a run is active.
 - **Selection.** Selected rows use a `raised` background, sometimes with an accent icon or check; the active assistant tab is a pill with the `--card` gradient and edge.
-- **Chat.** User messages sit in a mauve gradient bubble; agent replies are plain text with the model name in a pill above and the cost line below. A run of tool calls folds into one pill that opens into a card of rows. The empty state offers three idea cards, each with an icon tile. Errors say what happened in plain words. The Share page chip is a toggle (`aria-pressed`), off until the user turns it on, and stays as chosen.
+- **Chat.** User messages sit in a mauve gradient bubble; agent replies are plain text with the model name in a pill above and the cost line below. A run of tool calls folds into one pill that opens into a card of rows. Beside a web page the empty state offers three idea cards, each with an icon tile; elsewhere it says nothing is running. Errors say what happened in plain words. The Share page chip is a toggle (`aria-pressed`), off until the user turns it on, and stays as chosen.
 - **Session bar.** Under the tabs, a card shows the current session (icon tile, a "Session" label, its title, a count of saved sessions) and opens a "Switch session" list: one bordered card per session with its date and message count, the open one marked Current. A bordered **New** button next to it starts a clean session (disabled until there is something to leave). Switching is disabled while a reply streams, and the list says why. Click outside or press Escape to close.
 - **Unfocused controls are bordered.** Tabs, New, Share page, the model pill, Decline and Copy all carry a 1 px `line-strong` border at rest; hover and selection move the border to mauve-600.
 - **Assistant panel.** A labelled header and pill tabs separate chat, activity and approvals. An 8 px divider resizes the panel by pointer or keyboard; its preferred width is remembered. Width defaults to 380 px and ranges from 300 to 840 px, with a 320 px page target when space allows. Left and right arrows adjust width by 16 px (64 px with Shift); Home and End select the available minimum and maximum, and double-click resets the default.
 - **Model picker.** A fixed popover stays inside the assistant panel and groups provider, model and reasoning controls under clear labels. Providers scroll horizontally instead of wrapping into a large block; the model list uses available height up to its cap and remains independently scrollable. Provider and model radio groups support arrow keys, Home and End, and retain focus after updates. A compact selector sets reasoning effort when available, and catalogs with more than 12 models have a filter.
-- **Quick actions.** A 44 px bar under the page, always visible. A small label says what Phoenix thinks the page is (a guess, so it is worded as a label, not a claim), then up to six compact buttons. The first is the likeliest request and is the only accent in the bar. Buttons disable while a reply streams. The set changes only when the page or selection changes, never under the pointer.
+- **Quick actions.** A 44 px bar under the page, shown only beside a web page. A small label says what Phoenix thinks the page is (a guess, so it is worded as a label, not a claim), then up to six compact buttons. The first is the likeliest request and is the only accent in the bar. Buttons disable while a reply streams. The set changes only when the page or selection changes, never under the pointer.
 - **Empty states** teach the next step (the chat's empty state explains Share page; Get started lists the three things to do).
 - **Popovers** use the native `popover` attribute; the list inside scrolls, the popover does not. The model picker stays within the assistant panel so the native page view cannot cover it.
 
@@ -76,7 +82,6 @@ Scale, about 1.15 per step: 12 / 13 / 14 / 16 / 19 / 22 px (`text-xs` to `text-2
 
 ## Open
 
-- A light theme.
 - A keyboard-only walkthrough, other window sizes and display scaling, and Windows 11 (snap layouts).
 - A `critique` pass with screenshots by someone other than the author.
 

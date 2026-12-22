@@ -10,6 +10,7 @@ const actions = [
   { id: "browser", label: "Browser", selector: '[data-rail="browser"]', keys: "W" },
   { id: "files", label: "Files", selector: '[data-rail="files"]', keys: "L" },
   { id: "tasks", label: "Tasks", selector: '[data-rail="tasks"]', keys: "K" },
+  { id: "live", label: "Live control", selector: '[data-rail="live"]', keys: "C" },
   { id: "voice", label: "Dictate", selector: '.composer .voice-button', keys: "V" },
 ];
 const tipKeys = "ABCEFGHIJKLMNOPQRSTUVWXYZ,./;[]-='!@#$%^&*()_+{}:<>?";

@@ -379,6 +379,13 @@ func (h *Hub) Run(ctx context.Context, id provider.ID, req provider.Request, emi
 			startingNames = starting
 			defer runtime.Close()
 			for _, function := range runtime.Functions() {
+				if req.ToolPolicy != nil {
+					include, approve := req.ToolPolicy(function.Server, function.MCPName)
+					if !include {
+						continue
+					}
+					function.RequireApproval = function.RequireApproval || approve
+				}
 				req.Tools = append(req.Tools, provider.Tool{
 					Name: function.Name, Server: function.Server, MCPName: function.MCPName,
 					Description: function.Description, Parameters: function.Parameters,
@@ -438,6 +445,9 @@ func (h *Hub) Run(ctx context.Context, id provider.ID, req provider.Request, emi
 			}
 			inner(ev)
 		}
+	}
+	if req.OfferedTools != nil {
+		req.OfferedTools(req.Tools)
 	}
 	return p.Run(ctx, r.Settings, req, emit)
 }

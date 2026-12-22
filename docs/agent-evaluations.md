@@ -20,3 +20,12 @@ Phoenix's provider validation. The command uses synthetic prompts and fixture pa
 sent to the selected provider. It exits nonzero if a scenario fails or the provider errors.
 These deterministic checks are a baseline, not a guarantee of behavior on real websites.
 They exercise the HTTP tool loop, not Phoenix's Windows browser or the CLI providers.
+
+Set `PHOENIX_EVAL_RUNS` (1 to 50) to repeat every scenario. A summary table of passes per scenario
+is printed to stderr, and the command fails unless every run passed. One passing run does not show
+the agent is reliable.
+
+## Tool statistics
+
+`go run ./cmd/toolstats` reads `%APPDATA%\Phoenixgent-activity.json` and prints, per tool, the number of
+calls, failures and median duration. Calls logged before outcomes were recorded show under "no result".

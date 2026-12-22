@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en" data-theme="mauve">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' {{SCRIPT_HASH}}; connect-src 'self'; style-src {{STYLE_HASH}}; img-src data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phoenix Live</title>
+<!-- The Wails runtime: it tells the host the page is ready, which lets the host send messages in. -->
+<script type="module" src="/wails/runtime.js"></script>
+<style>{{CSS}}</style>
+</head>
+<body>
+<main class="live scroll">
+  <header class="live-head">
+    <h1>Phoenix Live</h1>
+    <p class="live-state" role="status" aria-live="polite"><span class="dot" id="dot" aria-hidden="true"></span><span id="state">Ready</span></p>
+  </header>
+
+  <p class="notice is-error" id="error" role="alert" hidden></p>
+
+  <form id="setup" class="live-stack">
+    <label class="live-label" for="task">What should Phoenix do?</label>
+    <textarea id="task" class="field live-text" rows="3" maxlength="4000" placeholder="Open Notepad and write a shopping list" required></textarea>
+
+    <label class="live-label" for="scope">Share</label>
+    <div class="live-row">
+      <select id="scope" class="field" required></select>
+      <button type="button" class="btn btn-sm" id="refresh">Refresh</button>
+    </div>
+
+    <span class="live-label" id="mode-label">Mode</span>
+    <div class="seg" role="radiogroup" aria-labelledby="mode-label" data-choice="mode">
+      <button type="button" class="seg-btn" role="radio" data-value="act">Act for me</button>
+      <button type="button" class="seg-btn" role="radio" data-value="guide">Guide me</button>
+    </div>
+
+    <label class="live-label" for="engine">Engine</label>
+    <select id="engine" class="field"></select>
+    <p class="live-hint" id="engine-info"></p>
+
+    <details class="live-more">
+      <summary>More options</summary>
+      <div class="live-stack">
+        <p class="live-hint" id="engine-note"></p>
+        <label class="live-label" for="model">Model</label>
+        <input id="model" class="field field-mono" type="text" maxlength="120" autocomplete="off" spellcheck="false">
+        <label class="live-label" for="effort">Reasoning effort</label>
+        <select id="effort" class="field">
+          <option value="low">Low (fastest)</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+          <option value="">Saved setting</option>
+        </select>
+        <span class="live-label" id="speed-label">Pointer speed</span>
+        <div class="seg" role="radiogroup" aria-labelledby="speed-label" data-choice="speed">
+          <button type="button" class="seg-btn" role="radio" data-value="instant">Instant</button>
+          <button type="button" class="seg-btn" role="radio" data-value="fast">Fast</button>
+          <button type="button" class="seg-btn" role="radio" data-value="natural">Natural</button>
+        </div>
+        <label class="live-label" for="stop-shortcut">Extra stop shortcut</label>
+        <select id="stop-shortcut" class="field">
+          <option value="">None</option>
+          <option value="f12">Ctrl+Alt+F12</option>
+          <option value="f10">Ctrl+Alt+F10</option>
+        </select>
+        <span class="live-label" id="quality-label">Screenshot detail</span>
+        <div class="seg" role="radiogroup" aria-labelledby="quality-label" data-choice="quality">
+          <button type="button" class="seg-btn" role="radio" data-value="fast">Low</button>
+          <button type="button" class="seg-btn" role="radio" data-value="balanced">Balanced</button>
+          <button type="button" class="seg-btn" role="radio" data-value="sharp">High</button>
+        </div>
+      </div>
+    </details>
+
+    <button type="submit" class="btn btn-primary" id="start">Start</button>
+    <ul class="live-facts">
+      <li>Pictures of what you share go to the engine you pick.</li>
+      <li><strong>Move the mouse</strong> or type to take over.</li>
+      <li><strong>Press Esc twice</strong> to stop.</li>
+    </ul>
+    <p class="live-hint" id="stopkey"></p>
+  </form>
+
+  <section id="session" class="live-stack" hidden aria-label="Current session">
+    <div class="live-card">
+      <p class="live-goal" id="instruction"></p>
+      <p class="live-step" id="step"></p>
+      <p class="live-hint" id="app"></p>
+    </div>
+
+    <div class="live-card live-review" id="review" hidden role="alertdialog" aria-labelledby="review-title">
+      <h4 id="review-title">Approve this step?</h4>
+      <p id="review-action"></p>
+      <p class="live-hint" id="review-reason"></p>
+      <div class="live-row">
+        <button type="button" class="btn btn-primary btn-sm" id="approve">Approve</button>
+        <button type="button" class="btn btn-sm" id="deny">Don't do it</button>
+      </div>
+    </div>
+
+    <div class="live-row">
+      <button type="button" class="btn" id="pause">Pause</button>
+      <button type="button" class="btn live-stop" id="stop">Stop</button>
+      <div class="seg live-end" role="radiogroup" aria-label="Mode" data-choice="live-mode">
+        <button type="button" class="seg-btn" role="radio" data-value="act">Act</button>
+        <button type="button" class="seg-btn" role="radio" data-value="guide">Guide</button>
+      </div>
+    </div>
+
+    <form id="steer" class="live-row">
+      <label class="sr-only" for="say">New instruction</label>
+      <textarea id="say" class="field live-text" rows="2" maxlength="4000" placeholder="Change direction, or answer Phoenix"></textarea>
+      <button type="submit" class="btn btn-primary btn-sm">Send</button>
+    </form>
+    <button type="button" class="btn btn-quiet btn-sm" id="clear">Clear drawings</button>
+  </section>
+
+  <ol class="live-log" id="log" role="log" aria-label="Session log"></ol>
+
+  <details class="live-more" id="diagnostics">
+    <summary>Diagnostics</summary>
+    <p class="live-hint" id="usage">No session yet.</p>
+    <button type="button" class="btn btn-sm" id="measure">Measure now</button>
+    <table class="live-table" id="report" hidden>
+      <thead><tr><th scope="col">Stage (ms)</th><th scope="col">P50</th><th scope="col">P95</th><th scope="col">P99</th><th scope="col">Samples</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="live-hint" id="process"></p>
+  </details>
+</main>
+<script>{{JS}}</script>
+</body>
+</html>

@@ -42,6 +42,7 @@ export class ChoiceMenus {
 
   #group(set: ChoiceSet): Group {
     const node = el("fieldset", "chat-question");
+    node.setAttribute("data-kind", set.kind); // "action": optional next steps, drawn as chips
     node.append(el("legend", "chat-question-label", set.question));
     const input = el("input", "chat-question-input");
     input.type = "text";

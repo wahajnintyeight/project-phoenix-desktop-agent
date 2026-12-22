@@ -322,7 +322,7 @@ func sendTurn(display, text string, sharePage bool) {
 	var ctx context.Context
 	var cancel context.CancelFunc
 	if taskRun.goal {
-		ctx, cancel = context.WithCancel(context.Background())
+		ctx, cancel = context.WithTimeout(context.Background(), 30*time.Minute)
 	} else {
 		ctx, cancel = context.WithTimeout(context.Background(), 10*time.Minute)
 	}
@@ -466,17 +466,20 @@ func startChatRun(ctx context.Context, cancel context.CancelFunc, id provider.ID
 	}
 	system += selectedSkillContext(text, history)
 	prompt = promptWithMemory(prompt, memory)
+	if goalRun {
+		prompt += taskRun.recovery
+	}
 	go func() {
 		defer cancel()
 		started := time.Now()
 		var (
-			mu          sync.Mutex
-			buf         strings.Builder
-			gotText     bool
-			last        = time.Now()
-			model       string
-			usage       provider.Usage
-			usageEvents int
+			mu       sync.Mutex
+			buf      strings.Builder
+			gotText  bool
+			last     = time.Now()
+			model    string
+			usage    provider.Usage
+			progress goalProgress
 		)
 		flush := func() {
 			mu.Lock()
@@ -494,7 +497,7 @@ func startChatRun(ctx context.Context, cancel context.CancelFunc, id provider.ID
 		req := provider.Request{Prompt: prompt, History: history, System: system, CacheSession: chatID, UseMCP: true, LimitMCP: limited, OnlyMCP: taskMCPNames(), MCPServers: extra}
 		if supportsMCP {
 			req.ApproveTool = func(approveCtx context.Context, call provider.ToolCall) error {
-				if connectedToolAllowed(call.Tool.Server, call.Tool.MCPName) {
+				if (!goalRun || !goalNeedsApproval(call.Tool.Server, call.Tool.MCPName)) && connectedToolAllowed(call.Tool.Server, call.Tool.MCPName) {
 					return nil
 				}
 				if connectedApprovalRun == nil {
@@ -503,7 +506,7 @@ func startChatRun(ctx context.Context, cancel context.CancelFunc, id provider.ID
 				approver := desktop.HTTPApprover{URL: connectedApprovalRun.URL, Token: connectedApprovalRun.Token}
 				allowed, err := approver.Approve(approveCtx, desktop.Request{
 					Class: desktop.Act, Tool: call.Tool.MCPName, App: call.Tool.Server,
-					Summary: mcpApprovalSummary(call), Persistent: true,
+					Summary: mcpApprovalSummary(call), Persistent: !goalRun,
 				})
 				if err != nil {
 					return err
@@ -516,6 +519,9 @@ func startChatRun(ctx context.Context, cancel context.CancelFunc, id provider.ID
 		}
 		var res provider.Result
 		var err error
+		// Tool calls in flight, so a result can be recorded against the call it answers.
+		var inflightMu sync.Mutex
+		inflight := map[string]inflightTool{}
 		handleEvent := func(ev provider.Event) {
 			switch ev.Kind {
 			case provider.EvToolUse:
@@ -526,6 +532,11 @@ func startChatRun(ctx context.Context, cancel context.CancelFunc, id provider.ID
 					activityName = "mcp__" + server + "__" + tool
 				}
 				summary := safeToolSummary(activityName)
+				if ev.ToolID != "" {
+					inflightMu.Lock()
+					inflight[ev.ToolID] = inflightTool{summary: summary, started: time.Now()}
+					inflightMu.Unlock()
+				}
 				if !goalRun {
 					flush()
 				}
@@ -539,8 +550,17 @@ func startChatRun(ctx context.Context, cancel context.CancelFunc, id provider.ID
 			case provider.EvToolResult:
 				output := chatToolResultDetails(ev)
 				failed := chatToolResultFailed(ev)
+				var call inflightTool
+				var tracked bool
+				inflightMu.Lock()
+				call, tracked = inflight[ev.ToolID]
+				delete(inflight, ev.ToolID)
+				inflightMu.Unlock()
 				runLater(func() {
 					if gen == chat.gen {
+						if tracked {
+							finishToolActivity(call.summary, failed, time.Since(call.started).Milliseconds())
+						}
 						postChat(
 							chatEvent{K: "tool-result", ToolID: clippedUTF8(ev.ToolID, 128), Output: output, ToolError: failed},
 							chatEvent{K: "processing", Text: "Reviewing the results…"},
@@ -573,28 +593,25 @@ func startChatRun(ctx context.Context, cancel context.CancelFunc, id provider.ID
 				}
 			case provider.EvUsage:
 				if ev.Usage != nil {
-					if goalRun {
-						if usageEvents == 0 {
-							usage.InputReported, usage.OutputReported, usage.CachedReported, usage.CostReported = ev.Usage.InputReported, ev.Usage.OutputReported, ev.Usage.CachedReported, ev.Usage.CostReported
-						} else {
-							usage.InputReported = usage.InputReported && ev.Usage.InputReported
-							usage.OutputReported = usage.OutputReported && ev.Usage.OutputReported
-							usage.CachedReported = usage.CachedReported && ev.Usage.CachedReported
-							usage.CostReported = usage.CostReported && ev.Usage.CostReported
-						}
-						usage.InputTokens += ev.Usage.InputTokens
-						usage.OutputTokens += ev.Usage.OutputTokens
-						usage.CachedTokens += ev.Usage.CachedTokens
-						usage.CostUSD += ev.Usage.CostUSD
-					} else {
-						usage = *ev.Usage
-					}
-					usageEvents++
+					usage = *ev.Usage
 				}
 			}
 		}
 		if goalRun {
-			res, err = runGoalLoop(ctx, history, prompt, func(callCtx context.Context, callHistory []provider.Message, callPrompt string, emit func(provider.Event)) (provider.Result, error) {
+			req.OfferedTools = progress.offered
+			req.ToolPolicy = progress.policy
+			progress.system = estTokens(system)
+			progress.save = func(snapshot goalProgress) {
+				runLater(func() {
+					if gen == chat.gen {
+						if c := findSavedChat(chatID); c != nil && c.Pending != nil {
+							c.Goal = &snapshot
+							persistSavedChats()
+						}
+					}
+				})
+			}
+			res, err = progress.run(ctx, history, prompt, func(callCtx context.Context, callHistory []provider.Message, callPrompt string, emit func(provider.Event)) (provider.Result, error) {
 				req.History, req.Prompt = callHistory, callPrompt
 				return hub.Run(callCtx, id, req, emit)
 			}, handleEvent, func() {
@@ -609,6 +626,12 @@ func startChatRun(ctx context.Context, cancel context.CancelFunc, id provider.ID
 			})
 			mu.Lock()
 			buf.Reset()
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) && err != nil {
+				err = nil
+				res.IsError = false
+				res.Text = "GOAL_EXHAUSTED: Reached the goal time limit. Verify any in-flight action before retrying."
+			}
+			usage = res.Usage
 			buf.WriteString(res.Text)
 			mu.Unlock()
 			flush()
@@ -648,6 +671,9 @@ func startChatRun(ctx context.Context, cancel context.CancelFunc, id provider.ID
 				}
 				postChat(chatEvent{K: "error", Text: msg})
 				setAgentState("error", "Agent error", false)
+				if goalRun {
+					msg = progress.report(msg, usage)
+				}
 				finishTask("failed", msg, time.Since(started).Milliseconds())
 			default:
 				chat.history = append(chat.history, provider.Message{Role: "user", Content: text}, provider.Message{Role: "assistant", Content: answer})
@@ -657,12 +683,13 @@ func startChatRun(ctx context.Context, cancel context.CancelFunc, id provider.ID
 				if taskRun.id == "" {
 					notifyUser("chat", "Agent response ready", chatID, true)
 				}
-				postChat(chatEvent{K: "done", ID: strconv.Itoa(userIndex), At: at, Model: model, Millis: time.Since(started).Milliseconds(), In: usage.InputTokens, Out: usage.OutputTokens, Cached: usage.CachedTokens, Cost: usage.CostUSD, InKnown: !goalRun && usage.InputReported, OutKnown: !goalRun && usage.OutputReported, CachedKnown: !goalRun && usage.CachedReported, CostKnown: !goalRun && usage.CostReported, MemoryBytes: len(memory) + len(pinned), Ctx: historyTokens(chat.history) + chatSystemTokens})
+				postChat(chatEvent{K: "done", ID: strconv.Itoa(userIndex), At: at, Model: model, Millis: time.Since(started).Milliseconds(), In: usage.InputTokens, Out: usage.OutputTokens, Cached: usage.CachedTokens, Cost: usage.CostUSD, InKnown: usage.InputReported, OutKnown: usage.OutputReported, CachedKnown: usage.CachedReported, CostKnown: usage.CostReported, MemoryBytes: len(memory) + len(pinned), Ctx: historyTokens(chat.history) + chatSystemTokens})
 				setAgentState("idle", "Agent idle", false)
 				if taskRun.id != "" {
 					status, report := taskOutcome(answer)
 					if taskRun.goal {
 						status, report, _ = goalOutcome(answer)
+						report = progress.report(report, usage)
 						if status == "" {
 							status, report = "unverified", clippedText(answer, 300)
 						}

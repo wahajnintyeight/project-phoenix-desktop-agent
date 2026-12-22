@@ -36,11 +36,20 @@ export class PhDesktop extends HTMLElement {
       el("h3", undefined, "How it works"),
       el("p", "max-w-[62ch] text-fg-muted", "When computer use is on, Phoenix can inspect and control apps automatically while it works on your request. You can follow its actions in Activity and stop it at any time."),
     );
+    const live = el("div", "flex flex-col items-start gap-2");
+    const open = el("button", "btn btn-sm", "Open Live control");
+    open.type = "button";
+    open.addEventListener("click", () => send("c", "menu.live"), { passive: true });
+    live.append(
+      el("h3", undefined, "Work side by side"),
+      el("p", "max-w-[62ch] text-fg-muted", "Live control is separate from this setting. You share one window or screen, watch the agent work in it, and take over by moving the mouse. It asks before steps that look hard to undo."),
+      open,
+    );
     const skills = el("div", "flex flex-col gap-3");
     skills.append(el("h3", undefined, "What the agent can do"), this.#skills);
     const permissions = el("div", "flex flex-col gap-3");
     permissions.append(el("h3", undefined, "Always allowed connected tools"), el("p", "text-fg-muted", "These tools can run in future messages without asking. Revoke access at any time."), this.#permissions);
-    this.append(this.#toggleLabel, this.#status, how, skills, permissions);
+    this.append(this.#toggleLabel, this.#status, live, how, skills, permissions);
     this.#render();
   }
 
@@ -53,8 +62,8 @@ export class PhDesktop extends HTMLElement {
     const d = this.#data;
     this.#toggle.checked = d.enabled;
     this.#toggle.disabled = false;
-    this.#status.className = "msg is-ok";
-    this.#status.textContent = d.enabled ? "Native computer use is on. Actions run automatically." : "Native computer use is off.";
+    this.#status.className = d.enabled ? "msg is-ok" : "msg"; // green means on, not merely "no error"
+    this.#status.textContent = d.enabled ? "On. The agent can use your apps during a chat, without asking first." : "Off. The agent stays in the browser and your files.";
     this.#skills.replaceChildren(...d.skills.map((s) => {
       const li = el("li", "skill");
       const text = el("div", "flex min-w-0 flex-col");

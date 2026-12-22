@@ -46,5 +46,31 @@ file.
 
 ## Current implementation
 
-Phase 1 starts by extracting and testing the goal continuation loop. The first regression covers
-the observed job-hunting failure: an empty source result must not end a goal as successful.
+Goals stop after 12 provider turns or 30 minutes. Each turn may include multiple tool
+round trips. These limits do not guarantee a particular token count or dollar cost.
+Saved chats keep estimates for prompt, history and Phoenix tool definitions using
+roughly four bytes per token. Task reports show provider totals only when every
+turn reported the field. Provider-internal instructions and schemas may differ.
+
+Run now starts an unchanged interrupted goal in a fresh chat with its previous
+summary, recent tool outcomes and findings as untrusted context. Review the old
+chat first. A process exit can interrupt a write or an external action. Recovery
+does not replay approvals or guarantee that an action happened exactly once.
+
+For recognized English job searches, Phoenix checks that an actionable finding
+cites a URL and an excerpt in the same successful read result. The final report
+must cite that URL. Eligibility remains model-assessed. The check can miss
+paraphrases, image-only evidence and non-English instructions. An explicit
+exhaustive search report can conclude without a match. Exhaustion and blockers
+are separate task statuses. The saved chat retains up to 20 findings and 32
+recent tool outcomes. Avoid including private details in findings.
+
+Goal runs keep the task's existing tool scope. Job searches omit task management
+tools. Connected tools and browser or desktop actions outside recognized reads
+require approval through the Phoenix tool path. Tool names guide retry and
+observation checks. A successful observation does not prove the UI changed as
+intended. Native provider capabilities outside Phoenix are outside these checks.
+
+Run `go test ./cmd/phoenix -run Goal` for synthetic continuation, budget,
+checkpoint, observation and local HTTP tool tests. These do not exercise a
+signed-in browser or a live provider.

@@ -19,7 +19,11 @@
 @import "./chat-questions.css" layer(components);
 @import "./chat-history.css" layer(components);
 @import "./keybindings.css" layer(components);
+@import "./live.css" layer(components);
+@import "./home.css" layer(components);
+@import "./run-status.css" layer(components);
 @source "./index.html";
+@source "./live.html";
 @source "./src";
 
 @theme {
@@ -197,7 +201,7 @@
   /* ── title bar ───────────────────────────────────────────────────── */
   .titlebar { @apply flex items-end gap-1 border-b border-line bg-chrome; }
   .tab {
-    @apply flex h-full min-w-14 max-w-60 flex-[1_1_200px] items-center rounded-t-lg border border-b-0 border-line-strong bg-raised text-fg-muted transition-colors;
+    @apply flex h-full w-45 min-w-14 flex-[0_1_auto] items-center rounded-t-lg border border-b-0 border-line-strong bg-raised text-fg-muted transition-colors;
   }
   .tab:hover { @apply bg-overlay text-fg; }
   .tab[aria-selected="true"] { @apply border-accent bg-canvas font-medium text-fg; }
@@ -210,7 +214,7 @@
   .tab-close:hover { @apply bg-overlay text-fg; }
 
   /* Agent state in the title bar. While the agent runs it is also the Stop button. */
-  .agent-btn { @apply mr-2 inline-flex h-7 items-center gap-2 self-center rounded-full bg-raised pr-3 pl-2.5 text-xs text-fg-muted transition-colors; }
+  .agent-btn { @apply mr-2 inline-flex shrink-0 whitespace-nowrap h-7 items-center gap-2 self-center rounded-full bg-raised pr-3 pl-2.5 text-xs text-fg-muted transition-colors; }
   .agent-btn:not(:disabled):hover { background: color-mix(in oklab, var(--color-danger) 22%, var(--color-raised)); @apply text-fg; }
   .agent-btn .pill-stop { @apply hidden items-center gap-1 border-l border-line-strong pl-2 font-medium text-danger; }
   .agent-btn:not(:disabled) .pill-stop { @apply inline-flex; }
@@ -253,10 +257,11 @@
 
   /* ── rail ────────────────────────────────────────────────────────── */
   .rail { @apply flex flex-col items-center gap-1.5 border-r border-line bg-chrome py-3; }
-  .rail-btn { @apply grid size-11 place-items-center rounded-xl border border-transparent text-fg-subtle transition-colors; }
+  .rail-btn { @apply flex h-13 w-15 flex-col items-center justify-center gap-0.5 rounded-xl border border-transparent text-fg-subtle transition-colors; }
   .rail-btn:hover { @apply text-fg; border-color: var(--color-line-strong); }
   .rail-btn[aria-pressed="true"] { background: var(--card); border-color: var(--color-mauve-shadow-600); @apply text-fg; }
   .rail-btn[aria-pressed="true"] svg { @apply text-accent; }
+  .rail-label { @apply text-xs leading-4; }
   .rail-settings { @apply mt-auto; }
 
   /* ── page slot: Go places the page's WebView2 exactly over this box ─ */
@@ -279,20 +284,6 @@
   [data-view="files"] .files { display: block; height: 100%; }
 
   /* ── start page ──────────────────────────────────────────────────── */
-  .home { flex-direction: column; width: min(100%, 760px); min-height: 100%; margin-inline: auto; padding: clamp(32px, 8vh, 80px) clamp(20px, 5vw, 48px) 64px; gap: 28px; }
-  .home-intro { display: flex; flex-direction: column; align-items: flex-start; }
-  .home-brand { display: flex; align-items: center; gap: 10px; color: var(--color-fg-muted); font-size: 15px; font-weight: 600; }
-  .home-brand svg { width: 21px; height: 21px; }
-  .home-welcome { margin-top: 28px; color: var(--color-fg); font-size: clamp(26px, 3vw, 34px); font-weight: 650; line-height: 1.2; letter-spacing: -.025em; }
-  .home-caption { margin-top: 8px; color: var(--color-fg-muted); font-size: 15px; line-height: 1.5; }
-  .home-search { @apply w-full rounded-xl border border-line-strong bg-sunken pr-4 pl-11 text-base text-fg transition-colors; height: 56px; }
-  .home-search:focus { outline: none; }
-  .home-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .home-shortcut { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; padding: 15px 17px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-panel); text-align: left; transition: border-color 150ms, background-color 150ms; }
-  .home-shortcut:hover { border-color: var(--color-line-strong); background: var(--color-raised); }
-  .home-shortcut span:first-child { color: var(--color-fg); font-weight: 600; }
-  .home-shortcut span:last-child { color: var(--color-fg-muted); font-size: 13px; }
-  @container (max-width: 420px) { .home-shortcuts { grid-template-columns: 1fr; } }
   ph-history-list { @apply block; }
   .history-section { @apply flex flex-col gap-3; }
   .history-heading { @apply flex items-center justify-between gap-3; }
@@ -327,7 +318,7 @@
   .nav-item { @apply rounded-md px-3 py-1.5 text-left text-sm text-fg-muted transition-colors; }
   .nav-item:hover { @apply bg-raised text-fg; }
   .nav-item[aria-current="true"] { @apply bg-raised font-medium text-fg; }
-  .update-notice { @apply mr-3 flex items-center gap-2 self-center rounded-full border border-line-strong bg-raised px-3 py-1 text-xs font-medium text-fg; }
+  .update-notice { @apply mr-3 flex shrink-0 whitespace-nowrap items-center gap-2 self-center rounded-full border border-line-strong bg-raised px-3 py-1 text-xs font-medium text-fg; }
   .update-notice:hover { @apply bg-overlay; }
   .update-notice-dot { @apply size-2 rounded-full bg-accent; }
   .update-card { @apply flex max-w-xl flex-col gap-4 rounded-xl border border-line bg-panel p-4; }
@@ -828,7 +819,10 @@
   .chat-empty p { @apply max-w-[36ch] text-fg-muted; }
   .chat-ideas { @apply mt-3 flex flex-col gap-2.5; }
   /* No model yet: the setup card stands in for the greeting and the example tasks. */
-  .chat-empty:has(ph-setup-card:not([hidden])) > :is(h2, p, .chat-ideas) { @apply hidden; }
+  .chat-empty-page, .chat-empty-idle { @apply flex-col gap-3; display: none; }
+  .app[data-view="web"] .chat-empty-page, .app:not([data-view="web"]) .chat-empty-idle { display: flex; }
+  .app .chat-empty:has(ph-setup-card:not([hidden])) > div { display: none; }
+  .app:not([data-view="web"]) .qa { display: none; } /* its requests are about a page */
   ph-setup-card { @apply flex flex-col gap-3; }
   ph-setup-card[hidden] { @apply hidden; }
   ph-setup-card h2 { @apply text-2xl font-bold; }
@@ -935,6 +929,7 @@
   .chat-msg-footer { @apply flex min-h-6 min-w-0 items-center justify-between gap-2; }
   .chat-user .chat-msg-footer { @apply max-w-[88%] justify-end; }
   .chat-meta { @apply min-w-0 flex-1 truncate tabular text-xs text-fg-subtle; }
+  .chat-ai:not(:last-child) .chat-msg-footer:has(.chat-time[hidden]) { display: none; } /* text between steps has no footer */
   .chat-time { @apply shrink-0 tabular text-xs text-fg-subtle; }
   .chat-user .chat-meta { @apply flex-none text-right; }
   .chat-user .chat-copy { display: none; }
@@ -996,7 +991,7 @@
 
   /* Keyboard focus uses a filled surface instead of an outline. */
   :is(a, button, summary, select, [role="tab"], [role="radio"], [role="separator"]):focus-visible:not(:disabled) { background-color: var(--color-line-strong); color: var(--color-fg); text-decoration: underline; text-underline-offset: 3px; }
-  :is(.field, .omnibox, .home-search):focus-visible { background-color: var(--color-raised); }
+  :is(.field, .omnibox):focus-visible { background-color: var(--color-raised); }
   :is(input[type="checkbox"], input[type="radio"], input[type="range"]):focus-visible { filter: brightness(1.4); }
   .send-btn[data-mode="stop"]:focus-visible { background-color: var(--color-danger); color: var(--color-danger-ink); filter: brightness(1.15); }
 }

@@ -1,0 +1,29 @@
+/* The current run, pinned above the conversation. */
+ph-run-status { @apply relative flex shrink-0 items-start gap-2 border-b border-line px-3 py-2; }
+ph-run-status[hidden] { display: none; }
+.workspace[data-agent-mode="drawer"][data-drawer-collapsed="true"] ph-run-status { display: none; }
+.run { @apply min-w-0 flex-1; }
+.run > summary { @apply flex h-7 min-w-0 items-center gap-2 rounded-md px-1 text-sm; }
+.run > summary:hover { @apply bg-raised; }
+.run-mark { @apply grid size-4 shrink-0 place-items-center rounded-full; }
+ph-run-status[data-phase="running"] .run-mark { border: 2px solid var(--color-line-strong); border-top-color: var(--color-accent); animation: chat-spin 800ms linear infinite; }
+ph-run-status[data-phase="waiting"] .run-mark { @apply bg-warn; transform: scale(.6); }
+ph-run-status[data-phase="done"] .run-mark { @apply text-ok; }
+ph-run-status[data-phase="failed"] .run-mark { @apply bg-danger; transform: scale(.6); }
+ph-run-status[data-phase="stopped"] .run-mark { @apply bg-fg-subtle; transform: scale(.6); }
+.run-now { @apply min-w-0 flex-1 truncate font-medium text-fg; }
+.run-count, .run-time { @apply shrink-0 text-xs tabular text-fg-subtle; }
+.run-count:empty { display: none; }
+.run-chevron { @apply shrink-0 text-fg-subtle transition-transform; }
+.run[open] .run-chevron { transform: rotate(180deg); }
+.run-review { @apply shrink-0; }
+.run-steps { @apply scroll mt-1 flex flex-col overflow-y-auto; max-height: min(38vh, 320px); }
+.run-step { @apply flex min-w-0 items-center gap-2 px-1 py-1 text-sm text-fg-muted; }
+.run-step-mark { @apply grid size-4 shrink-0 place-items-center rounded-full border border-line-strong; }
+.run-step[data-state="done"] .run-step-mark { @apply border-transparent text-ok; }
+.run-step[data-state="failed"] .run-step-mark { @apply border-transparent text-danger; }
+.run-step[data-state="running"] { @apply text-fg; }
+.run-step[data-state="running"] .run-step-mark { border-color: var(--color-accent); border-top-color: transparent; animation: chat-spin 800ms linear infinite; }
+.run-step-title { @apply min-w-0 flex-1 truncate; }
+.run-step-word { @apply shrink-0 text-xs text-danger; }
+.run-step-note { @apply text-fg-subtle; }

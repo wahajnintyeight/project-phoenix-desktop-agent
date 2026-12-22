@@ -168,6 +168,24 @@ Phoenix's `phoenix-desktop` MCP server is implemented in Go and Windows APIs; it
 
 Chat runs the server in process; `phoenix.exe mcp-desktop` is also available as an authenticated standalone mode. It uses Windows UI Automation, window capture, native input and clipboard APIs. App discovery reads the Windows AppsFolder catalog on demand, and launch accepts only an ID returned by discovery during the current run. Windows accepting a launch does not guarantee a window is ready; the agent lists windows and verifies it. Stopping the run does not close apps already opened. There is no shell tool and no whole-screen capture tool. Inputs, refs, keys, app names and coordinates are validated in Go. Desktop tools are enabled by default in a new configuration and can be disabled in Settings. When enabled, calls run automatically within the authenticated chat turn and under the current Windows user's permissions.
 
+## 7a. Phoenix Live
+
+Phoenix Live is a second runtime for real-time computer use, separate from the MCP agent. It does not go through `phoenix-desktop`: actions are typed values executed in process.
+
+```mermaid
+flowchart LR
+    Screen[Perception: DXGI, GDI, UI Automation] --> Loop[Controller: state machine]
+    Loop <--> Model[Live provider: Gemini Live, Claude Code, Codex, HTTP]
+    Loop --> Checks[Parse, scope, staleness, review] --> Input[SendInput through a latch]
+    Hooks[Input hooks, stop keys] -->|trip| Input
+    Hooks --> Loop
+    Loop --> UI[Panel window and overlay]
+```
+
+`internal/control` owns the latch that every synthetic input passes through, so stop and takeover do not wait for the model, network or UI thread. Only one owner may hold the mouse and keyboard: while a live session runs, the chat agent's desktop actions are refused. Operation, the provider matrix, measurements and limits are in [docs/live.md](docs/live.md).
+
+Unlike a normal chat run (§10), a live session asks for approval before desktop steps that look consequential.
+
 ## 8. Quick actions and interaction visibility
 
 `internal/quick` classifies the open page from a small local signal set and selects a bounded set of actions. When Share page is enabled, the selected provider can generate additional page-specific actions using bounded page metadata; local actions remain the fallback. It distinguishes job search results from individual listings and offers an application action for the open or selected position. `internal/quick/pattern.go` formats actions into provider-neutral goals, workflow steps, deliverables and guardrails. The application action requests submission; other generated actions ask before irreversible steps.
@@ -209,7 +227,7 @@ The library applies transactional migrations using SQLite `user_version` and ref
 | Prompt injection from a web page, document or MCP result | Page, tool and clipboard text is treated as untrusted data. A synthetic evaluation (`cmd/agenteval`, see `docs/agent-evaluations.md`) includes an injection scenario. | No guarantee. A model can still follow hostile text; the evaluation uses fake pages, not real sites. |
 | Agent submits, sends, pays or deletes by mistake | Submit checkpoint: Approve or Skip per click, with per-site "Always approve" (payments and deletions still ask). | Judges by button names and form structure; a control with an unusual name can get past it. Desktop actions have no checkpoint. |
 | Agent types secrets into the wrong place | Browser refuses password, one-time-code and payment fields. Desktop input is refused on password fields. A never-touch list covers known password managers and banks. | The list matches names and is incomplete. |
-| Runaway agent | Visible activity log, per-run Stop, and a system-wide stop key (Ctrl+Alt+Esc). | Actions already taken are not undone. |
+| Runaway agent | Visible activity log, per-run Stop, and a system-wide stop key (Ctrl+Alt+Esc). Phoenix Live also stops on Esc twice and pauses when you use the mouse or keyboard. | Actions already taken are not undone. |
 | False "done" claims | Job applications count as applied only after a confirmation message is captured and saved. | Other task outcomes are the model's own statement. English confirmation text only. |
 | Credential theft from disk | API keys are in a DPAPI-encrypted vault, never in config, logs or command lines. | Tied to the Windows account; chats and activity are plain local JSON. |
 | Terms-of-service risk | The checkpoint card warns on LinkedIn. | Phoenix does not block automation of sites that forbid it. |

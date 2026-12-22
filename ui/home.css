@@ -1,0 +1,24 @@
+/* The start page: one box to give Phoenix work, then what to come back to. */
+.home { flex-direction: column; width: min(100%, 760px); min-height: 100%; margin-inline: auto; padding: clamp(28px, 11vh, 120px) clamp(20px, 5vw, 48px) 48px; gap: 32px; }
+.home-title { font-size: clamp(24px, 3vw, 32px); font-weight: 650; line-height: 1.2; letter-spacing: -.02em; }
+.home-form { @apply flex flex-col gap-3; }
+.home-box { @apply flex flex-col rounded-xl border border-line-strong bg-sunken transition-colors; }
+.home-box:focus-within { border-color: var(--color-accent); }
+.home-input { @apply w-full resize-none bg-transparent px-4 pt-4 pb-2 text-lg text-fg outline-none; max-height: 40vh; }
+.home-box-foot { @apply flex items-center justify-between gap-4 pr-3 pb-3 pl-4; }
+.home-hint { @apply min-w-0 text-xs text-fg-subtle; }
+.home-box .btn { @apply shrink-0; }
+.home-starters { @apply flex flex-wrap gap-2; }
+.home-starters:empty { display: none; }
+.home-starter { @apply inline-flex h-8 items-center gap-2 rounded-full border border-line-strong px-3 text-sm text-fg-muted transition-colors; }
+.home-starter:hover { @apply bg-raised text-fg; }
+.home-starter svg { @apply text-accent; }
+.home-heading { @apply text-lg; }
+.home-recent { @apply flex flex-col gap-2; }
+.home-recent-list { @apply flex flex-col; }
+.home-recent-item { @apply flex h-10 w-full min-w-0 items-center gap-3 rounded-lg px-3 text-left text-sm text-fg transition-colors; margin-inline: -12px; width: calc(100% + 24px); }
+.home-recent-item:hover { @apply bg-raised; }
+.home-recent-item svg { @apply shrink-0 text-accent; }
+.home-recent-title { @apply min-w-0 flex-1 truncate; }
+.home-recent-when { @apply shrink-0 text-xs text-fg-subtle; }
+@container (max-width: 460px) { .home-box-foot { flex-direction: column; align-items: stretch; } }

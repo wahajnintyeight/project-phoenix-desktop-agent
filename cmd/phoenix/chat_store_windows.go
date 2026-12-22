@@ -54,6 +54,7 @@ type chatDisplayMessage struct {
 }
 
 type savedChat struct {
+	Goal      *goalProgress           `json:"goal,omitempty"`
 	ID        string                  `json:"id"`
 	Title     string                  `json:"title"`
 	CreatedAt time.Time               `json:"createdAt"`
@@ -485,6 +486,34 @@ func addAgentActivity(kind, summary, status string, millis int64) {
 	pushAgentActivity()
 }
 
+// inflightTool is a tool call that has started and not yet returned.
+type inflightTool struct {
+	summary string
+	started time.Time
+}
+
+// finishToolActivity records how a tool call ended on its activity entry: the newest entry with
+// this label that has no outcome yet. Only the outcome and duration are stored, never arguments
+// or results.
+func finishToolActivity(summary string, failed bool, millis int64) {
+	status := "completed"
+	if failed {
+		status = "failed"
+	}
+	for i := range agentActivities {
+		a := &agentActivities[i]
+		if a.Kind == "tool" && a.Status == "" && a.Summary == clippedText(summary, activitySummaryRunes) {
+			a.Status, a.Millis = status, millis
+			if !cleanActivity(a) {
+				return
+			}
+			persistAgentActivities()
+			pushAgentActivity()
+			return
+		}
+	}
+}
+
 func safeToolSummary(name string) string {
 	// Tool identifiers are useful activity labels; provider arguments and results are never
 	// passed here. Desktop app names and approval summaries are intentionally excluded.
@@ -607,6 +636,9 @@ func activateSavedChat(c *savedChat) {
 	postChat(chatEvent{K: "restore", Messages: display})
 	if c.Pending != nil {
 		note := "This run was interrupted. Its last action may have completed."
+		if c.Goal != nil && c.Goal.Summary != "" && c.Pending.TaskID != "" {
+			note += " Last progress report (unverified): " + c.Goal.Summary
+		}
 		if c.Pending.LastTool != "" {
 			note += " Last tool: " + c.Pending.LastTool + "."
 		}

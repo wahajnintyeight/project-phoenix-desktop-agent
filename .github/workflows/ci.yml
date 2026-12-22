@@ -16,3 +16,19 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run test:ui
+
+  go:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # The Go tests embed the built UI, so build it first.
+      - run: npm run build:css
+      - run: go run ./tools/buildui
+      - run: go test ./cmd/phoenix ./internal/...

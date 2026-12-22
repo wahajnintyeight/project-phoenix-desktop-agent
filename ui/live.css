@@ -1,0 +1,34 @@
+/* The Live control panel (live.html). It uses the app's controls; this is only its layout. */
+
+.live { @apply flex h-screen flex-col gap-3 overflow-y-auto p-4; }
+.live > * { flex-shrink: 0; }
+.live-head { @apply flex items-center justify-between gap-3; }
+.live-head h1 { @apply text-lg; }
+.live-state { @apply flex items-center gap-2 text-sm text-fg-muted; margin: 0; }
+.live-stack { @apply flex flex-col gap-2; }
+.live-row { @apply flex items-center gap-2; }
+.live-row > .field { flex: 1 1 8rem; }
+.live-end { margin-left: auto; align-self: center; }
+.live-label { @apply text-xs font-semibold text-fg-muted; }
+.live-hint { @apply text-xs text-fg-subtle; margin: 0; overflow-wrap: anywhere; }
+.live-hint:empty { display: none; }
+.live-facts { @apply flex flex-col gap-1 text-xs text-fg-muted; margin: 4px 0 0; padding: 0; list-style: none; }
+.live-facts strong { @apply font-semibold text-fg; }
+.live-text.field { height: auto; resize: vertical; padding-block: 6px; }
+.live-more summary { @apply text-xs font-semibold text-fg-muted; padding-block: 4px; }
+.live-more[open] summary { margin-bottom: 6px; }
+.live-card { @apply flex flex-col gap-1 rounded-lg border border-line bg-panel p-3; }
+.live-card p { margin: 0; overflow-wrap: anywhere; user-select: text; }
+.live-goal { @apply font-medium text-fg; }
+.live-step { @apply text-fg-muted; }
+.live-review { border-color: var(--color-warn); }
+.live-stop.btn { border-color: color-mix(in oklab, var(--color-danger) 60%, transparent); @apply text-danger; }
+.live-log { @apply flex flex-col gap-1 text-xs; margin: 0; padding: 0; list-style: none; }
+.live-log li { overflow-wrap: anywhere; user-select: text; @apply text-fg-muted; }
+.live-log li[data-kind="you"] { @apply font-semibold text-fg; }
+.live-log li[data-kind="agent"] { @apply text-fg; }
+.live-log li[data-kind="problem"] { @apply text-warn; }
+.live-table { @apply w-full text-xs tabular; border-collapse: collapse; margin-top: 8px; }
+.live-table th, .live-table td { text-align: right; padding: 2px 4px; border-bottom: 1px solid var(--color-line); }
+.live-table th:first-child, .live-table td:first-child { text-align: left; }
+.live button:focus-visible, .live summary:focus-visible, .live .field:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }

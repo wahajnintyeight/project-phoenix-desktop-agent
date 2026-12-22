@@ -3,9 +3,46 @@ package main
 import (
 	"context"
 	"errors"
+	"time"
 
 	"phoenix/internal/browser"
 )
+
+const (
+	pageLoadWait = 8 * time.Second
+	pageLoadPoll = 100 * time.Millisecond
+)
+
+// awaitPageLoad gives a page that was just opened time to load, so the agent's next read sees
+// the page and not a blank tab. It reports whether loading finished. A slow page, a closed tab
+// or a cancelled run ends the wait; none of them is an error, since the navigation did start.
+func awaitPageLoad(ctx context.Context, tabID int) bool {
+	ctx, cancel := context.WithTimeout(ctx, pageLoadWait)
+	defer cancel()
+	return pollUntilLoaded(ctx, pageLoadPoll, func() (bool, error) {
+		state, err := browserTab(ctx, tabID)
+		return state.Loading, err
+	})
+}
+
+func pollUntilLoaded(ctx context.Context, every time.Duration, loading func() (bool, error)) bool {
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	for {
+		busy, err := loading()
+		if err != nil {
+			return false
+		}
+		if !busy {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-tick.C:
+		}
+	}
+}
 
 func openBrowserTab(ctx context.Context, args browser.OpenTabArgs) (any, error) {
 	value, err := browserOnUI(ctx, func() (any, error) {
@@ -28,6 +65,9 @@ func openBrowserTab(ctx context.Context, args browser.OpenTabArgs) (any, error) 
 		}
 		return map[string]any{"tab_id": t.id, "active": true, "url": safeTabURL(t.url)}, nil
 	})
+	if result, ok := value.(map[string]any); err == nil && ok && args.URL != "" {
+		result["loaded"] = awaitPageLoad(ctx, result["tab_id"].(int))
+	}
 	return value, err
 }
 
@@ -61,6 +101,9 @@ func navigateBrowserTab(ctx context.Context, args browser.NavigateArgs) (any, er
 	})
 	if err == nil {
 		session.snapshot = browserSnapshot{}
+		if result, ok := value.(map[string]any); ok {
+			result["loaded"] = awaitPageLoad(ctx, args.TabID)
+		}
 	}
 	return value, err
 }

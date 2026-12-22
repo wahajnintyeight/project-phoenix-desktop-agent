@@ -35,6 +35,7 @@ tasks:
       - package.json
     generates:
       - internal/ui/dist/index.html
+      - internal/ui/dist/live.html
     cmds:
       - npx tsc --noEmit -p ui
       - npm run --silent build:css

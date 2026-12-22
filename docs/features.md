@@ -5,9 +5,11 @@ The short version is in the [README](../README.md). This page has the full list.
 ## What works today
 
 - Wails v3 desktop app (system tray, single instance, installer) with a redesigned dark interface (warm mauve-shadow neutrals, one mauve accent) and a multi-tab browser powered by WebView2.
+- A start page with one task box: work in the browser and your files, hand a task to Live control for your computer, or search the web. Your last three chats are there to continue.
+- Run progress above the conversation: the current step, step count and elapsed time, every step when opened, and a Review button when the agent waits for your approval.
 - Recently visited sites show their website favicons and can be removed individually or cleared from history. Settings → General includes an application restart control.
 - Address bar for URLs and web searches, with a configurable HTTPS search provider.
-- A quick-action bar under the page offers one-click requests for the current page. With **Share page** enabled, Phoenix can send bounded page metadata to the selected provider to suggest page-specific actions; job pages also offer an application action.
+- A quick-action bar under a web page offers one-click requests for the current page. With **Share page** enabled, Phoenix can send bounded page metadata to the selected provider to suggest page-specific actions; job pages also offer an application action.
 - Provider setup, model selection, connection checks, and a quick model picker.
 - Streaming chat with the selected model, with an optional **Share page** control to include the active page's readable text in your message. Retry a failed reply from the chat.
 - Search for tasks, MCP servers, and files or folders from the Files library by typing `@` anywhere in a message.
@@ -21,6 +23,7 @@ The short version is in the [README](../README.md). This page has the full list.
 - **Notifications:** review recent task outcomes, agent responses and approval requests in the Notifications panel. Choose which categories alert you; Windows notifications open the related task or chat when Phoenix is in the background. Notification text omits conversation and page content.
 - **Built-in browser tools:** Claude, Codex, and OpenAI-compatible API providers can list tabs, read a bounded accessibility snapshot, extract paged text and links from whole pages, capture a reduced-size screenshot, navigate, click a control by its visible label or snapshot reference, drag between elements, copy or paste, type into ordinary text fields, fill forms in batches, validate required fields, attach files from Phoenix's library, press supported keys, scroll, wait for page elements and use native select controls. Phoenix uses the same WebView2 profile as the visible browser, so user sign-ins carry over. Browser reads and most actions run automatically, apart from the checkpoint described below; no browser extension, external desktop agent, or remote-debugging port is required.
 - **Computer use** (off by default in new installations; turn it on in Settings): Phoenix controls apps in your current Windows session. Native tools find and open apps registered with Windows, list and restore windows, and inspect accessible controls before clicking, scrolling, dragging, typing, copying, or pasting. Vision-capable models can inspect a window screenshot and click using window-relative coordinates when accessibility controls are missing. Supported providers can use these tools automatically while working on your request. Desktop actions are **not** paused for approval. They are visible in Activity and can be stopped; apps already opened remain open.
+- **Live control:** Phoenix watches one display or window and operates it while you steer, with an on-screen pointer, annotations, a Guide mode that only shows you, takeover when you touch the mouse or keyboard, and approval before consequential steps. It is not video for most providers and has no voice. See [Phoenix Live](live.md).
 - Replies are formatted: headings, lists, tables, code blocks with a Copy button.
 - **Spreadsheets:** the agent can read rows and hyperlink targets from XLSX workbooks saved in the Files library, with bounded results. Live Google Sheets require browser and desktop tools.
 - **Export files and folders:** in Files, select one or more items and choose **Export…** from the toolbar or right-click menu. A native picker starts at your Windows Desktop and lets you choose where to save. Folder exports include every subfolder and file. Folder and multiple-item exports use numbered copies for existing names; exporting a single file asks before replacing it. Exporting keeps the originals in Phoenix.
@@ -39,7 +42,7 @@ Page sharing remains opt-in. It includes the active page's readable text directl
 
 Phoenix is early software acting in your signed-in browser and on your desktop. Read this before using it on anything that matters.
 
-- Most browser and all desktop actions run **without asking**.
+- Most browser actions and all desktop actions in chat run **without asking**. [Live control](live.md) asks before steps that look consequential.
 - The checkpoint only covers Phoenix's browser tools. It judges by button names and form structure, so it can miss a step, and you can switch it off.
 - The never-touch list matches names. It does not recognise every bank or password manager, and it can block harmless pages.
 - A scheduled task's "Reported done" is the model's own statement. Only job applications are checked against a captured confirmation.
